@@ -107,8 +107,6 @@ class Dropbox:
         destination.write_bytes(response.content)
 
     def upload(self, path, source, overwrite=False):
-        mode = {" .tag": "overwrite"} if overwrite else {" .tag": "add"}
-        # Dropbox API uses a tagged union represented as a string for mode.
         args = {
             "path": path,
             "mode": "overwrite" if overwrite else "add",
@@ -287,7 +285,7 @@ def youtube_schedule(file_path: Path, state_entry: dict, state: dict):
     body = {
         "snippet": {
             "title": "GTA V Gameplay Moment 🎮 #Shorts",
-            "description": "GTA V gameplay edited by LosChaos.\\n#GTA5 #GTAV #GamingShorts #Shorts",
+            "description": "GTA V gameplay edited by LosChaos.\n#GTA5 #GTAV #GamingShorts #Shorts",
             "tags": ["GTA 5", "GTA V", "GTA gameplay", "Gaming Shorts", "LosChaos"],
             "categoryId": "20",
         },
@@ -359,7 +357,7 @@ def main():
                 LOG.info("Processed and QA-passed: %s (%s bytes)", output_path, qa["size"])
             except Exception as exc:
                 LOG.exception("Clip processing failed: %s", name)
-                message = f"File: {name}\\nSource: {path}\\nFailure: {exc}\\n"
+                message = f"File: {name}\nSource: {path}\nFailure: {exc}\n"
                 failure_path = FAILED_ROOT + "/" + output_name.replace(".mp4", ".txt")
                 diagnostic = work / "failure.txt"
                 diagnostic.write_text(message, encoding="utf-8")
