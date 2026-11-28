@@ -30,7 +30,7 @@ Create an app in the [Dropbox App Console](https://www.dropbox.com/developers/ap
 - Choose **Scoped access** and **Full Dropbox** access.
 - Enable `files.metadata.read`, `files.content.read`, and `files.content.write`.
 - Copy the app key and app secret.
-- Run `python scripts/get_dropbox_refresh_token.py` on your computer, follow the browser authorization, and copy the refresh token it prints.
+- On Windows, download [`scripts/get_dropbox_refresh_token.ps1`](scripts/get_dropbox_refresh_token.ps1), right-click it and choose **Run with PowerShell** (or run it from PowerShell). It asks for your App key and App secret, opens Dropbox for authorization, then displays a refresh token. Copy it directly into the GitHub secret named `DROPBOX_REFRESH_TOKEN`. No Python installation is needed for this step.
 
 Do not commit app secrets or tokens into this repository.
 
@@ -60,7 +60,7 @@ Open this private repository → **Settings → Secrets and variables → Action
 | `YOUTUBE_CLIENT_SECRET` | Google OAuth desktop client secret |
 | `YOUTUBE_REFRESH_TOKEN` | Google OAuth refresh token |
 
-For the first test, leave YouTube secrets unset or keep the repository variable `AUTO_PUBLISH` set to `false`. The worker will process and save the MP4 to Dropbox `/Processed` without publishing.
+For the first test, add only the three Dropbox secrets. Keep YouTube credentials unset; the worker will process and save the MP4 to Dropbox `/Processed` without publishing.
 
 After checking the first processed file and confirming your YouTube API project can schedule videos, set repository variable `AUTO_PUBLISH=true` to enable automatic scheduling. This is the publishing switch.
 
