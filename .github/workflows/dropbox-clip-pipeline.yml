@@ -2,8 +2,6 @@ name: LosChaos Dropbox Clip Pipeline
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "23 * * * *"
 
 concurrency:
   group: loschaos-dropbox-clip-pipeline
