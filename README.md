@@ -73,7 +73,7 @@ The workflow also runs hourly. GitHub scheduled jobs may start late during busy 
 ## Publishing behavior
 
 - YouTube title/description/tags are conservative defaults and do not guess the clip's exact scene.
-- Videos are scheduled privately for the next available Wednesday, Friday, or Sunday at 4:00 PM Asia/Kolkata, with a maximum of three pipeline-created releases per ISO week.
+- Videos are scheduled privately for the next available Wednesday, Thursday, or Friday at 4:00 PM Asia/Kolkata, with a maximum of three pipeline-created releases per ISO week.
 - The state file tracks scheduled video IDs and reserved slots to prevent the worker from scheduling its own duplicate.
 - The worker does not read the existing Metricool calendar; check for pre-existing/manual uploads before enabling `AUTO_PUBLISH` for the first time.
 - Publishing errors are recorded in the state file and the processed video remains in Dropbox.
@@ -81,7 +81,7 @@ The workflow also runs hourly. GitHub scheduled jobs may start late during busy 
 
 ## GitHub Actions allowance
 
-GitHub Free currently includes a monthly Actions allowance for private repositories. Video processing consumes minutes according to actual runner time. Monitor **Settings → Billing and licensing → Actions**. The workflow intentionally processes one clip at a time and has a 20-minute job timeout.
+GitHub Free currently includes 2,000 standard Linux runner minutes per month for private repositories (check the current billing page because allowances and billing rules can change). An hourly poll is roughly 720 runs per 30-day month before video processing; real usage depends on runner duration and any other Actions workflows on the account. The workflow avoids installing FFmpeg on every run when it is already present, and installs the YouTube SDK only when publishing is enabled. Monitor **Settings → Billing and licensing → Actions** and set a spending budget / disable paid overages so the worker cannot create unexpected charges. GitHub schedule runs are best-effort and may be delayed or dropped during high load.
 
 ## Folder layout
 
