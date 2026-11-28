@@ -4,20 +4,20 @@ Private GitHub Actions + FFmpeg worker for the LosChaos Dropbox-to-YouTube Short
 
 ## What it does
 
-- Checks Dropbox \`/Readyto Publish\` on an hourly schedule.
+- Checks Dropbox `/Readyto Publish` on an hourly schedule.
 - Downloads new video files directly in the GitHub-hosted runner (no home PC or VPS).
 - Keeps the raw originals untouched.
 - Converts clips into a 1080x1920, 30 fps vertical MP4 using a fit-on-blurred-background layout, so wide gameplay is not aggressively center-cropped.
-- Adds a subtle \`LOSCHAOS\` watermark.
+- Adds a subtle `LOSCHAOS` watermark.
 - Re-encodes audio/video and strips container metadata and chapters from the processed copy.
 - Checks duration, dimensions, frame rate, streams, watermark presence by export configuration, and file size.
-- Uploads the processed MP4 to Dropbox \`/Processed\`.
-- Optionally schedules the processed clip on YouTube when publishing credentials are configured and \`AUTO_PUBLISH=true\`.
-- Stores processing state in Dropbox \`/AutomationState/processed.json\` to avoid processing the same Dropbox revision repeatedly.
+- Uploads the processed MP4 to Dropbox `/Processed`.
+- Optionally schedules the processed clip on YouTube when publishing credentials are configured and `AUTO_PUBLISH=true`.
+- Stores processing state in Dropbox `/AutomationState/processed.json` to avoid processing the same Dropbox revision repeatedly.
 
 ## Important editorial limits
 
-This is a deterministic FFmpeg editor, not a human editor or a semantic AI video-understanding system. It does **not** decide which moment is funniest or most exciting, invent a hook, cut around dialogue, transcribe speech, or create subtitles. It preserves the complete source clip. Clips longer than the configured Shorts limit are sent to \`/Failed\` with an explanation instead of being arbitrarily cut.
+This is a deterministic FFmpeg editor, not a human editor or a semantic AI video-understanding system. It does **not** decide which moment is funniest or most exciting, invent a hook, cut around dialogue, transcribe speech, or create subtitles. It preserves the complete source clip. Clips longer than the configured Shorts limit are sent to `/Failed` with an explanation instead of being arbitrarily cut.
 
 The initial configuration supports clips up to 180 seconds. It uses a blurred background plus a fitted foreground for safe 9:16 reframing. It does not claim AI super-resolution.
 
@@ -28,9 +28,9 @@ The initial configuration supports clips up to 180 seconds. It uses a blurred ba
 Create an app in the [Dropbox App Console](https://www.dropbox.com/developers/apps):
 
 - Choose **Scoped access** and **Full Dropbox** access.
-- Enable \`files.metadata.read\`, \`files.content.read\`, and \`files.content.write\`.
+- Enable `files.metadata.read`, `files.content.read`, and `files.content.write`.
 - Copy the app key and app secret.
-- Run \`python scripts/get_dropbox_refresh_token.py\` on your computer, follow the browser authorization, and copy the refresh token it prints.
+- Run `python scripts/get_dropbox_refresh_token.py` on your computer, follow the browser authorization, and copy the refresh token it prints.
 
 Do not commit app secrets or tokens into this repository.
 
@@ -41,7 +41,7 @@ For automatic YouTube publishing:
 - In [Google Cloud Console](https://console.cloud.google.com/), create/select a project and enable **YouTube Data API v3**.
 - Configure the OAuth consent screen for your account and create an **OAuth Client ID** of type **Desktop app**.
 - Downloading the client JSON is not required; copy the client ID and client secret.
-- Install the requirements locally and run \`python scripts/get_youtube_refresh_token.py\`.
+- Install the requirements locally and run `python scripts/get_youtube_refresh_token.py`.
 - Complete the Google consent flow and copy the refresh token it prints.
 - If Google leaves the OAuth app in Testing, refresh tokens can expire after seven days for non-basic scopes. Review Google's OAuth publishing-status requirements before relying on unattended operation.
 
@@ -53,20 +53,20 @@ Open this private repository → **Settings → Secrets and variables → Action
 
 | Secret | Value |
 |---|---|
-| \`DROPBOX_APP_KEY\` | Dropbox app key |
-| \`DROPBOX_APP_SECRET\` | Dropbox app secret |
-| \`DROPBOX_REFRESH_TOKEN\` | Dropbox OAuth refresh token |
-| \`YOUTUBE_CLIENT_ID\` | Google OAuth desktop client ID |
-| \`YOUTUBE_CLIENT_SECRET\` | Google OAuth desktop client secret |
-| \`YOUTUBE_REFRESH_TOKEN\` | Google OAuth refresh token |
+| `DROPBOX_APP_KEY` | Dropbox app key |
+| `DROPBOX_APP_SECRET` | Dropbox app secret |
+| `DROPBOX_REFRESH_TOKEN` | Dropbox OAuth refresh token |
+| `YOUTUBE_CLIENT_ID` | Google OAuth desktop client ID |
+| `YOUTUBE_CLIENT_SECRET` | Google OAuth desktop client secret |
+| `YOUTUBE_REFRESH_TOKEN` | Google OAuth refresh token |
 
-For the first test, leave YouTube secrets unset or keep the repository variable \`AUTO_PUBLISH\` set to \`false\`. The worker will process and save the MP4 to Dropbox \`/Processed\` without publishing.
+For the first test, leave YouTube secrets unset or keep the repository variable `AUTO_PUBLISH` set to `false`. The worker will process and save the MP4 to Dropbox `/Processed` without publishing.
 
-After checking the first processed file and confirming your YouTube API project can schedule videos, set repository variable \`AUTO_PUBLISH=true\` to enable automatic scheduling. This is the publishing switch.
+After checking the first processed file and confirming your YouTube API project can schedule videos, set repository variable `AUTO_PUBLISH=true` to enable automatic scheduling. This is the publishing switch.
 
 ### 4. Run a test
 
-Open **Actions → LosChaos Dropbox Clip Pipeline → Run workflow**. The first run creates \`/Processed\`, \`/Failed\`, and \`/AutomationState\` in Dropbox as needed.
+Open **Actions → LosChaos Dropbox Clip Pipeline → Run workflow**. The first run creates `/Processed`, `/Failed`, and `/AutomationState` in Dropbox as needed.
 
 The workflow also runs hourly. GitHub scheduled jobs may start late during busy periods; hourly means periodic polling, not instant event delivery.
 
@@ -75,7 +75,7 @@ The workflow also runs hourly. GitHub scheduled jobs may start late during busy 
 - YouTube title/description/tags are conservative defaults and do not guess the clip's exact scene.
 - Videos are scheduled privately for the next available Wednesday, Friday, or Sunday at 4:00 PM Asia/Kolkata, with a maximum of three pipeline-created releases per ISO week.
 - The state file tracks scheduled video IDs and reserved slots to prevent the worker from scheduling its own duplicate.
-- The worker does not read the existing Metricool calendar; check for pre-existing/manual uploads before enabling \`AUTO_PUBLISH\` for the first time.
+- The worker does not read the existing Metricool calendar; check for pre-existing/manual uploads before enabling `AUTO_PUBLISH` for the first time.
 - Publishing errors are recorded in the state file and the processed video remains in Dropbox.
 - Existing ChatGPT/Metricool growth and audit tasks remain separate from this GitHub Actions worker.
 
@@ -85,12 +85,12 @@ GitHub Free currently includes a monthly Actions allowance for private repositor
 
 ## Folder layout
 
-\`\`\`
+```
 /Readyto Publish/       raw user uploads (never modified)
 /Processed/             processed MP4s
 /Failed/                diagnostic text for files that failed validation
 /AutomationState/       processed.json state ledger
-\`\`\`
+```
 
 ## Security
 
