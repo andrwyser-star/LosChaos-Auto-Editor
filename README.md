@@ -4,7 +4,7 @@ Private GitHub Actions + FFmpeg worker for the LosChaos Dropbox-to-YouTube Short
 
 ## What it does
 
-- Checks Dropbox `/Readyto Publish` on an hourly schedule.
+- Checks Dropbox `/Readyto Publish` on an hourly schedule after the scheduled trigger is enabled.
 - Downloads new video files directly in the GitHub-hosted runner (no home PC or VPS).
 - Keeps the raw originals untouched.
 - Converts clips into a 1080x1920, 30 fps vertical MP4 using a fit-on-blurred-background layout, so wide gameplay is not aggressively center-cropped.
@@ -66,9 +66,11 @@ After checking the first processed file and confirming your YouTube API project 
 
 ### 4. Run a test
 
+Until Dropbox credentials are configured, this workflow is manual-only so it does not burn runner minutes on repeated authentication failures. Once the secrets are added and the first manual test succeeds, enable the hourly `schedule` trigger in `.github/workflows/dropbox-clip-pipeline.yml` (cron `23 * * * *`).
+
 Open **Actions → LosChaos Dropbox Clip Pipeline → Run workflow**. The first run creates `/Processed`, `/Failed`, and `/AutomationState` in Dropbox as needed.
 
-The workflow also runs hourly. GitHub scheduled jobs may start late during busy periods; hourly means periodic polling, not instant event delivery.
+After the hourly `schedule` trigger is enabled, GitHub scheduled jobs may start late during busy periods; hourly means periodic polling, not instant event delivery.
 
 ## Publishing behavior
 
