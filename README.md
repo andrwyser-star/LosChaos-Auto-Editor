@@ -30,7 +30,10 @@ Create an app in the [Dropbox App Console](https://www.dropbox.com/developers/ap
 - Choose **Scoped access** and **Full Dropbox** access.
 - Enable `files.metadata.read`, `files.content.read`, and `files.content.write`.
 - Copy the app key and app secret.
-- On Windows, download [`scripts/get_dropbox_refresh_token.ps1`](scripts/get_dropbox_refresh_token.ps1), right-click it and choose **Run with PowerShell** (or run it from PowerShell). It asks for your App key and App secret, opens Dropbox for authorization, then displays a refresh token. Copy it directly into the GitHub secret named `DROPBOX_REFRESH_TOKEN`. No Python installation is needed for this step.
+- **Windows:** download [`scripts/get_dropbox_refresh_token.ps1`](scripts/get_dropbox_refresh_token.ps1), right-click it and choose **Run with PowerShell**. It asks for the App key and App secret, opens Dropbox authorization, then displays the refresh token.
+- **Linux:** download [`scripts/get_dropbox_refresh_token.sh`](scripts/get_dropbox_refresh_token.sh), open a terminal in its download folder, and run `bash get_dropbox_refresh_token.sh`. It asks for the App key and App secret, opens Dropbox authorization, then displays the refresh token.
+
+Copy the refresh token directly into GitHub secret `DROPBOX_REFRESH_TOKEN`. Never paste it into ChatGPT.
 
 Do not commit app secrets or tokens into this repository.
 
