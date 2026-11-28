@@ -232,10 +232,10 @@ def next_publish_slot(state):
     candidates = []
     for offset in range(0, 22):
         day = (now + timedelta(days=offset)).date()
-        if day.weekday() not in (2, 4, 6):  # Wednesday, Friday, Sunday
+        if day.weekday() not in (2, 3, 4):  # Wednesday, Thursday, Friday
             continue
         candidate = datetime.combine(day, time(16, 0), tzinfo=IST)
-        if candidate <= now:
+        if candidate <= now + timedelta(minutes=30):
             continue
         iso = candidate.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
         if iso in reserved:
@@ -292,7 +292,6 @@ def youtube_schedule(file_path: Path, state_entry: dict, state: dict):
         "status": {
             "privacyStatus": "private",
             "publishAt": publish_at,
-            "selfDeclaredMadeForKids": False,
         },
     }
     media = MediaFileUpload(str(file_path), mimetype="video/mp4", chunksize=8 * 1024 * 1024, resumable=True)
