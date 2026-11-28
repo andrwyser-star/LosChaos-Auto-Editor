@@ -10,19 +10,19 @@ echo "This creates a refresh token for GitHub Actions."
 echo
 
 read -r -p "Dropbox App key: " APP_KEY
-if [[ -z "\${APP_KEY// }" ]]; then
+if [[ -z "${APP_KEY// }" ]]; then
   echo "App key is required." >&2
   exit 1
 fi
 
 read -r -s -p "Dropbox App secret (hidden): " APP_SECRET
 echo
-if [[ -z "\${APP_SECRET// }" ]]; then
+if [[ -z "${APP_SECRET// }" ]]; then
   echo "App secret is required." >&2
   exit 1
 fi
 
-AUTH_URL="https://www.dropbox.com/oauth2/authorize?client_id=\${APP_KEY}&response_type=code&token_access_type=offline&scope=files.metadata.read%20files.content.read%20files.content.write"
+AUTH_URL="https://www.dropbox.com/oauth2/authorize?client_id=${APP_KEY}&response_type=code&token_access_type=offline&scope=files.metadata.read%20files.content.read%20files.content.write"
 
 echo
 echo "Opening Dropbox. Sign in to the Dropbox account that contains /Readyto Publish."
@@ -36,7 +36,7 @@ fi
 
 echo
 read -r -p "After approving access, paste the authorization code shown by Dropbox: " AUTH_CODE
-if [[ -z "\${AUTH_CODE// }" ]]; then
+if [[ -z "${AUTH_CODE// }" ]]; then
   echo "Authorization code is required." >&2
   exit 1
 fi
@@ -54,7 +54,7 @@ if ! command -v python3 >/dev/null 2>&1; then
 fi
 
 REFRESH_TOKEN=$(printf '%s' "$TOKEN_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("refresh_token", ""))')
-if [[ -z "\${REFRESH_TOKEN// }" ]]; then
+if [[ -z "${REFRESH_TOKEN// }" ]]; then
   echo "Dropbox did not return a refresh token. Check offline access and app permissions." >&2
   exit 1
 fi
