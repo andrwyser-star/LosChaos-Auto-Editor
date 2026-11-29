@@ -37,19 +37,30 @@ Copy the refresh token directly into GitHub secret `DROPBOX_REFRESH_TOKEN`. Neve
 
 Do not commit app secrets or tokens into this repository.
 
-### 2. YouTube API OAuth
+### 2. YouTube API OAuth (project account may differ from channel account)
 
-For automatic YouTube publishing:
+**Two-account setup is supported:**
 
-- In [Google Cloud Console](https://console.cloud.google.com/), create/select a project and enable **YouTube Data API v3**.
-- Configure the OAuth consent screen for your account and create an **OAuth Client ID** of type **Desktop app**. The helper requests upload and read-only access so it can verify the authorized channel is LosChaos before saving a token.
-- Downloading the client JSON is not required; copy the client ID and client secret.
-- **Windows:** download [`scripts/get_youtube_refresh_token.ps1`](scripts/get_youtube_refresh_token.ps1), then run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\get_youtube_refresh_token.ps1"`. Enter the Desktop client ID and secret. The script opens Google authorization, uses a random local loopback port with PKCE, verifies the returned channel ID is exactly `UCTxrP7_dq1Rcx26SuGCgElA`, and prints the refresh token only after that check succeeds.
-- Alternatively, install `py -m pip install -r requirements.txt -r requirements-youtube.txt` and run `py scripts/get_youtube_refresh_token.py`.
-- Complete the Google consent flow and copy the refresh token it prints. Add your Google account as a test user if the OAuth audience is External and in Testing.
-- Important for long-running automation: Google states that external OAuth apps left in Testing issue refresh tokens that expire after 7 days for scopes like YouTube upload. For unattended long-term operation, set the consent screen publishing status to **In production** and complete any verification steps Google requires. Otherwise expect to re-authorize weekly.
+- **Cloud/project account:** The Google account that can create and own the Google Cloud project and OAuth client. This can be a different Google account from the one that owns LosChaos.
+- **YouTube/channel account:** The Google account that actually owns and controls the LosChaos YouTube channel. This account must complete the OAuth consent. The worker verifies channel ID `UCTxrP7_dq1Rcx26SuGCgElA` before any upload.
 
-YouTube's API revision history dated November 2, 2026 says uploads from unverified API projects are no longer restricted to private viewing mode. Check the current quota/compliance guidance for your project before enabling publishing.
+When the Cloud project is created using a different Google account:
+
+1. In Google Cloud Console, create/select the project and enable **YouTube Data API v3**.
+2. Configure the OAuth audience as **External** (not Personal mode). Personal mode only lets the project creator authorize, so it is unsuitable when the project owner and YouTube channel account differ.
+3. Add the **YouTube/channel account email** under **Test users** while the app is in Testing.
+4. Create an OAuth Client ID of type **Desktop app**.
+5. Install the helper dependencies locally:
+   `python -m pip install -r requirements-youtube.txt`
+6. Run `python scripts/get_youtube_refresh_token.py`.
+7. When the browser opens, sign in using the **YouTube/channel account**, not merely the Cloud project owner. Approve the requested upload and read-only scopes. The helper checks that the authorized channel is exactly LosChaos and will refuse to print a token if the channel ID does not match.
+
+If the YouTube channel is a Brand Account, use the Google account that owns/manages the Brand Account through API-compatible Brand Account access. YouTube's newer Studio channel-permission roles cannot manage channels through YouTube APIs; the primary owner account is the safest authorization identity. Do not share Google passwords.
+
+**Long-term token warning:** For an External OAuth app in **Testing**, Google issues refresh tokens that expire after 7 days for scopes beyond basic identity. Do not leave the production automation in Testing. After the one-account flow is verified, move the app to **In production**. For a personal/limited-audience app, Google may allow continued use without full verification (with an unverified-app warning and a limit on new users); if the Cloud Console explicitly requires scope verification for the scopes it classifies as sensitive/restricted, follow that screen's instructions. Google also offers a one-user **Personal mode**, which avoids verification and 7-day test-token expiration, but it only works when the project creator is also the YouTube authorizing account, so it does not fit the split-account setup.
+
+No Google Cloud VM, storage bucket, Cloud Run service, free trial, or paid billing product is required by this worker. The YouTube Data API uses daily quotas; check the project's Quotas page. At 2–3 uploads per day, the default 100 `videos.insert` calls/day bucket is ample. Do not enable billing or add a payment method just for YouTube uploads. If Google Cloud blocks project creation or the channel account is blocked by an administrator/security policy, resolve that restriction through Google or the administrator; do not try to bypass an account suspension.
+
 
 ### 3. Add GitHub Actions secrets
 
