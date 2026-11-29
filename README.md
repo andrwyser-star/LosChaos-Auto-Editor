@@ -44,9 +44,10 @@ For automatic YouTube publishing:
 - In [Google Cloud Console](https://console.cloud.google.com/), create/select a project and enable **YouTube Data API v3**.
 - Configure the OAuth consent screen for your account and create an **OAuth Client ID** of type **Desktop app**. The helper requests upload and read-only access so it can verify the authorized channel is LosChaos before saving a token.
 - Downloading the client JSON is not required; copy the client ID and client secret.
-- The PowerShell helper avoids a local Python installation. Alternatively, install `py -m pip install -r requirements.txt -r requirements-youtube.txt` and run `py scripts/get_youtube_refresh_token.py`.
-- Complete the Google consent flow and copy the refresh token it prints.
-- If Google leaves the OAuth app in Testing, refresh tokens can expire after seven days for non-basic scopes. Review Google's OAuth publishing-status requirements before relying on unattended operation.
+- **Windows:** download [`scripts/get_youtube_refresh_token.ps1`](scripts/get_youtube_refresh_token.ps1), then run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\get_youtube_refresh_token.ps1"`. Enter the Desktop client ID and secret. The script opens Google authorization, uses a random local loopback port with PKCE, verifies the returned channel ID is exactly `UCTxrP7_dq1Rcx26SuGCgElA`, and prints the refresh token only after that check succeeds.
+- Alternatively, install `py -m pip install -r requirements.txt -r requirements-youtube.txt` and run `py scripts/get_youtube_refresh_token.py`.
+- Complete the Google consent flow and copy the refresh token it prints. Add your Google account as a test user if the OAuth audience is External and in Testing.
+- Important for long-running automation: Google states that external OAuth apps left in Testing issue refresh tokens that expire after 7 days for scopes like YouTube upload. For unattended long-term operation, set the consent screen publishing status to **In production** and complete any verification steps Google requires. Otherwise expect to re-authorize weekly.
 
 YouTube's API revision history dated November 2, 2026 says uploads from unverified API projects are no longer restricted to private viewing mode. Check the current quota/compliance guidance for your project before enabling publishing.
 
