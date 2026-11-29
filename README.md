@@ -44,7 +44,7 @@ For automatic YouTube publishing:
 - In [Google Cloud Console](https://console.cloud.google.com/), create/select a project and enable **YouTube Data API v3**.
 - Configure the OAuth consent screen for your account and create an **OAuth Client ID** of type **Desktop app**. The helper requests upload and read-only access so it can verify the authorized channel is LosChaos before saving a token.
 - Downloading the client JSON is not required; copy the client ID and client secret.
-- Install the requirements locally and run `python scripts/get_youtube_refresh_token.py`.
+- The PowerShell helper avoids a local Python installation. Alternatively, install `py -m pip install -r requirements.txt -r requirements-youtube.txt` and run `py scripts/get_youtube_refresh_token.py`.
 - Complete the Google consent flow and copy the refresh token it prints.
 - If Google leaves the OAuth app in Testing, refresh tokens can expire after seven days for non-basic scopes. Review Google's OAuth publishing-status requirements before relying on unattended operation.
 
@@ -77,7 +77,7 @@ After the hourly `schedule` trigger is enabled, GitHub scheduled jobs may start 
 
 ## Publishing behavior
 
-- YouTube title/description/tags are conservative defaults and do not guess the clip's exact scene.
+- YouTube title uses descriptive words from the source filename when present; opaque filenames receive a generic GTA V title. Description and tags are conservative defaults. The free FFmpeg worker does not visually understand the gameplay scene, create scene-specific hooks, or generate speech captions.
 - Before any upload, the worker verifies that Google OAuth controls LosChaos channel ID `UCTxrP7_dq1Rcx26SuGCgElA`. A different channel stops the upload.
 - Videos are scheduled privately into up to three daily slots (initially 10:00 AM, 2:00 PM and 6:00 PM Asia/Kolkata), with at least four hours between posts and a maximum of three per local calendar day. Slots are selected from Metricool YouTube best-time scores and refreshed daily by the LosChaos Growth Manager.
 - The state file tracks scheduled video IDs and reserved slots to prevent the worker from scheduling its own duplicate.
@@ -87,7 +87,7 @@ After the hourly `schedule` trigger is enabled, GitHub scheduled jobs may start 
 
 ## GitHub Actions allowance
 
-GitHub Free currently includes 2,000 standard Linux runner minutes per month for private repositories (check the current billing page because allowances and billing rules can change). An hourly poll is roughly 720 runs per 30-day month before video processing; real usage depends on runner duration and any other Actions workflows on the account. The workflow avoids installing FFmpeg on every run when it is already present, and installs the YouTube SDK only when publishing is enabled. Monitor **Settings → Billing and licensing → Actions** and set a spending budget / disable paid overages so the worker cannot create unexpected charges. GitHub schedule runs are best-effort and may be delayed or dropped during high load.
+GitHub Free currently includes 2,000 standard Linux runner minutes per month for private repositories (check the current billing page because allowances and billing rules can change). An hourly poll is roughly 720 runs per 30-day month before video processing; real usage depends on runner duration and any other Actions workflows on the account. The workflow uses one hourly GitHub-hosted job and installs FFmpeg on its temporary runner. Billable time for private-repository jobs is rounded up to the next minute, so the 24 daily polling runs use at least about 720 included minutes in a 30-day month before longer processing jobs are counted. Monitor **Settings → Billing and licensing → Actions** and set a spending budget / disable paid overages so the worker cannot create unexpected charges. GitHub schedule runs are best-effort and may be delayed or dropped during high load.
 
 ## Folder layout
 
