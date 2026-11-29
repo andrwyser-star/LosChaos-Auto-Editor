@@ -70,7 +70,7 @@ After checking the first processed file, complete the YouTube OAuth setup, verif
 
 ### 4. Run a test
 
-Until Dropbox credentials are configured, this workflow is manual-only so it does not burn runner minutes on repeated authentication failures. Once the secrets are added and the first manual test succeeds, enable the hourly `schedule` trigger in `.github/workflows/dropbox-clip-pipeline.yml` (cron `23 * * * *`).
+Until Dropbox credentials are configured, this workflow is manual-only so it does not burn runner minutes on repeated authentication failures. Once the secrets are added and the first manual test succeeds, the hourly `schedule` trigger is enabled in `.github/workflows/dropbox-clip-pipeline.yml` (cron `53 * * * *` UTC, approximately minute 23 each hour in India).
 
 Open **Actions → LosChaos Dropbox Clip Pipeline → Run workflow**. The first run creates `/Processed`, `/Failed`, and `/AutomationState` in Dropbox as needed.
 
