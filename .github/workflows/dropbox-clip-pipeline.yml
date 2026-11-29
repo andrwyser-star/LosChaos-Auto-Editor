@@ -64,5 +64,15 @@ jobs:
               sys.exit(1)
           PY
 
+      - name: Print non-reversible Dropbox credential fingerprints
+        run: |
+          python - <<'PY'
+          import hashlib, os
+          for name in ("DROPBOX_APP_KEY", "DROPBOX_APP_SECRET", "DROPBOX_REFRESH_TOKEN"):
+              value = os.environ.get(name, "").strip()
+              fingerprint = hashlib.sha256(value.encode("utf-8")).hexdigest()[:16] if value else "MISSING"
+              print(f"{name} SHA256 prefix: {fingerprint}")
+          PY
+
       - name: Process new Dropbox clips and publish eligible outputs
         run: python worker/processor.py
