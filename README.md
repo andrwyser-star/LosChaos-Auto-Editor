@@ -4,7 +4,7 @@ Private GitHub Actions + FFmpeg worker for the LosChaos Dropbox-to-YouTube Short
 
 ## What it does
 
-- Checks Dropbox `/Readyto Publish` on an hourly schedule after the scheduled trigger is enabled.
+- Checks Dropbox `/Readyto Publish` hourly and processes up to 3 new clips per run.
 - Downloads new video files directly in the GitHub-hosted runner (no home PC or VPS).
 - Keeps the raw originals untouched.
 - Converts clips into a 1080x1920, 30 fps vertical MP4 using a fit-on-blurred-background layout, so wide gameplay is not aggressively center-cropped.
@@ -12,7 +12,7 @@ Private GitHub Actions + FFmpeg worker for the LosChaos Dropbox-to-YouTube Short
 - Re-encodes audio/video and strips container metadata and chapters from the processed copy.
 - Checks duration, dimensions, frame rate, streams, watermark presence by export configuration, and file size.
 - Uploads the processed MP4 to Dropbox `/Processed`.
-- Optionally schedules the processed clip on YouTube when publishing credentials are configured and `AUTO_PUBLISH=true`.
+- Optionally schedules up to 3 processed Shorts per day on YouTube when publishing credentials are configured and `AUTO_PUBLISH=true`.
 - Stores processing state in Dropbox `/AutomationState/processed.json` to avoid processing the same Dropbox revision repeatedly.
 
 ## Important editorial limits
@@ -65,7 +65,7 @@ Open this private repository → **Settings → Secrets and variables → Action
 
 For the first test, add only the three Dropbox secrets. Keep YouTube credentials unset; the worker will process and save the MP4 to Dropbox `/Processed` without publishing.
 
-After checking the first processed file and confirming your YouTube API project can schedule videos, set repository variable `AUTO_PUBLISH=true` to enable automatic scheduling. This is the publishing switch.
+After checking the first processed file, complete the YouTube OAuth setup, verify the helper reports the exact LosChaos channel ID, add the three YouTube secrets and then set repository variable `AUTO_PUBLISH=true` to enable automatic scheduling. This is the publishing switch. The workflow itself remains off for publishing until this variable is changed.
 
 ### 4. Run a test
 
@@ -79,9 +79,9 @@ After the hourly `schedule` trigger is enabled, GitHub scheduled jobs may start 
 
 - YouTube title/description/tags are conservative defaults and do not guess the clip's exact scene.
 - Before any upload, the worker verifies that Google OAuth controls LosChaos channel ID `UCTxrP7_dq1Rcx26SuGCgElA`. A different channel stops the upload.
-- Videos are scheduled privately for the next available Wednesday, Thursday, or Friday at 4:00 PM Asia/Kolkata, with a maximum of three pipeline-created releases per ISO week.
+- Videos are scheduled privately into up to three daily slots (initially 10:00 AM, 2:00 PM and 6:00 PM Asia/Kolkata), with at least four hours between posts and a maximum of three per local calendar day. Slots are selected from Metricool YouTube best-time scores and refreshed daily by the LosChaos Growth Manager.
 - The state file tracks scheduled video IDs and reserved slots to prevent the worker from scheduling its own duplicate.
-- The worker does not read the existing Metricool calendar; check for pre-existing/manual uploads before enabling `AUTO_PUBLISH` for the first time.
+- The daily Growth Manager copies upcoming YouTube posts from the Metricool calendar into `config/schedule_profiles.json` as blocked slots. The worker also reserves and counts its own scheduled uploads in Dropbox `/AutomationState/processed.json`. Direct YouTube Studio posts not visible in Metricool are not automatically detected.
 - Publishing errors are recorded in the state file and the processed video remains in Dropbox.
 - Existing ChatGPT/Metricool growth and audit tasks remain separate from this GitHub Actions worker.
 
