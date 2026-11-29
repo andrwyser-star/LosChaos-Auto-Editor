@@ -26,6 +26,8 @@ jobs:
       AUTO_PUBLISH: ${{ vars.AUTO_PUBLISH || 'false' }}
       MAX_SHORT_SECONDS: "180"
       MAX_UPLOAD_MB: "100"
+      MAX_CLIPS_PER_RUN: "3"
+      MAX_PUBLISH_PER_RUN: "3"
       TZ: Asia/Kolkata
 
     steps:
