@@ -30,6 +30,8 @@ FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 IST = ZoneInfo("Asia/Kolkata")
 MAX_SECONDS = int(os.getenv("MAX_SHORT_SECONDS", "180"))
 MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "100")) * 1024 * 1024
+MAX_CLIPS_PER_RUN = max(1, int(os.getenv("MAX_CLIPS_PER_RUN", "3")))
+MAX_PUBLISH_PER_RUN = max(1, int(os.getenv("MAX_PUBLISH_PER_RUN", "3")))
 AUTO_PUBLISH = os.getenv("AUTO_PUBLISH", "false").strip().lower() == "true"
 
 
@@ -249,41 +251,119 @@ def process_video(source: Path, output: Path):
     return {"source": source_info, "output": result, "size": size}
 
 
-def next_publish_slot(state):
-    now = datetime.now(IST)
-    reserved = {
-        item.get("youtube_publish_at")
-        for item in state.get("files", {}).values()
-        if item.get("youtube_publish_at") and item.get("status") == "scheduled"
+def load_schedule_profile():
+    default_slots = {
+        "monday": ["10:00", "14:00", "18:00"],
+        "tuesday": ["10:00", "14:00", "18:00"],
+        "wednesday": ["10:00", "14:00", "18:00"],
+        "thursday": ["10:00", "14:00", "18:00"],
+        "friday": ["10:00", "14:00", "18:00"],
+        "saturday": ["10:00", "14:00", "18:00"],
+        "sunday": ["10:00", "14:00", "18:00"],
     }
-    candidates = []
-    for offset in range(0, 22):
+    path = Path("config/schedule_profiles.json")
+    if not path.exists():
+        LOG.warning("Schedule profile is missing; using safe default slots.")
+        return {
+            "timezone": "Asia/Calcutta",
+            "max_shorts_per_day": 3,
+            "min_lead_minutes": 30,
+            "slots_by_weekday": default_slots,
+            "blocked_slots": [],
+        }
+    try:
+        profile = json.loads(path.read_text(encoding="utf-8"))
+        profile.setdefault("slots_by_weekday", default_slots)
+        profile.setdefault("max_shorts_per_day", 3)
+        profile.setdefault("min_lead_minutes", 30)
+        profile.setdefault("blocked_slots", [])
+        return profile
+    except (OSError, json.JSONDecodeError) as exc:
+        raise WorkerError(f"Schedule profile is invalid: {exc}") from exc
+
+
+def _local_slot_key(value: str) -> str:
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=IST)
+    return parsed.astimezone(IST).isoformat(timespec="minutes")
+
+
+def next_publish_slot(state, schedule_profile):
+    now = datetime.now(IST)
+    max_per_day = int(schedule_profile.get("max_shorts_per_day", 3))
+    lead_minutes = int(schedule_profile.get("min_lead_minutes", 30))
+    slots_by_weekday = schedule_profile.get("slots_by_weekday", {})
+    blocked = set()
+    for value in schedule_profile.get("blocked_slots", []):
+        try:
+            blocked.add(_local_slot_key(str(value)))
+        except (TypeError, ValueError):
+            LOG.warning("Ignoring invalid blocked Metricool slot: %r", value)
+
+    reserved = set()
+    daily_counts = {}
+    for item in state.get("files", {}).values():
+        value = item.get("youtube_publish_at")
+        if not value or item.get("status") != "scheduled":
+            continue
+        try:
+            scheduled_local = datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(IST)
+        except ValueError:
+            continue
+        reserved.add(scheduled_local.isoformat(timespec="minutes"))
+        day_key = scheduled_local.date().isoformat()
+        daily_counts[day_key] = daily_counts.get(day_key, 0) + 1
+
+    for offset in range(0, 31):
         day = (now + timedelta(days=offset)).date()
-        if day.weekday() not in (2, 3, 4):  # Wednesday, Thursday, Friday
+        day_key = day.isoformat()
+        if daily_counts.get(day_key, 0) >= max_per_day:
             continue
-        candidate = datetime.combine(day, time(16, 0), tzinfo=IST)
-        if candidate <= now + timedelta(minutes=30):
-            continue
-        iso = candidate.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
-        if iso in reserved:
-            continue
-        iso_year, iso_week, _ = candidate.isocalendar()
-        week_count = 0
-        for item in state.get("files", {}).values():
-            value = item.get("youtube_publish_at")
-            if not value or item.get("status") != "scheduled":
-                continue
+        day_name = day.strftime("%A").lower()
+        slots = slots_by_weekday.get(day_name, ["10:00", "14:00", "18:00"])
+        for slot in sorted(slots):
             try:
-                existing = datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(IST)
-            except ValueError:
+                hour, minute = [int(part) for part in str(slot).split(":", 1)]
+                if hour < 0 or hour > 23 or minute < 0 or minute > 59:
+                    raise ValueError("out-of-range time")
+            except (TypeError, ValueError):
+                LOG.warning("Ignoring invalid schedule slot %r for %s", slot, day_name)
                 continue
-            if existing.isocalendar()[:2] == (iso_year, iso_week):
-                week_count += 1
-        if week_count < 3:
-            candidates.append((candidate, iso))
-    if not candidates:
-        raise WorkerError("No publishing slot available in the next 3 weeks.")
-    return candidates[0][1]
+
+            candidate = datetime.combine(day, time(hour, minute), tzinfo=IST)
+            if candidate <= now + timedelta(minutes=lead_minutes):
+                continue
+            local_key = candidate.isoformat(timespec="minutes")
+            if local_key in reserved or local_key in blocked:
+                continue
+
+            utc_value = candidate.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+            LOG.info("Selected YouTube publication slot %s IST (Metricool profile: %s)", local_key, schedule_profile.get("updated_at", "default"))
+            return utc_value
+
+    raise WorkerError("No available YouTube publication slot in the next 31 days. Check daily limit and Metricool blocked slots.")
+
+
+def youtube_title_from_filename(source_name: str, source_rev: str) -> str:
+    stem = Path(source_name or "").stem
+    stem = re.sub(r"(?i)^(hxr|clip|recording|gameplay|capture)[_\-\s]+", "", stem)
+    tokens = re.split(r"[_\-\s]+", stem)
+    ignored = {"hxr", "xyz", "clip", "recording", "gameplay", "capture", "raw", "video", "gta", "gtav", "mp4", "mov"}
+    meaningful = []
+    for token in tokens:
+        if not token or token.lower() in ignored:
+            continue
+        if re.fullmatch(r"\d{6,}", token) or re.fullmatch(r"[a-fA-F0-9]{8,}", token):
+            continue
+        if len(token) < 2:
+            continue
+        meaningful.append(token)
+    if meaningful:
+        scene = " ".join(word.capitalize() for word in meaningful[:7])
+        return (f"GTA V {scene} #Shorts")[:100]
+    suffix = re.sub(r"[^A-Za-z0-9]", "", source_rev or "")[-5:] or "clip"
+    return f"GTA V Gameplay Moment | Clip {suffix} #Shorts"
 
 
 def youtube_configured():
@@ -291,7 +371,7 @@ def youtube_configured():
     return all(os.getenv(key) for key in required)
 
 
-def youtube_schedule(file_path: Path, state_entry: dict, state: dict):
+def youtube_schedule(file_path: Path, state_entry: dict, state: dict, schedule_profile: dict):
     from google.oauth2.credentials import Credentials
     from google.auth.transport.requests import Request
     from googleapiclient.discovery import build
@@ -315,10 +395,11 @@ def youtube_schedule(file_path: Path, state_entry: dict, state: dict):
     if not any(item.get("id") == expected_channel_id for item in authorized_channels):
         raise WorkerError("YouTube OAuth account does not match the LosChaos channel ID. No video was uploaded.")
 
-    publish_at = next_publish_slot(state)
+    publish_at = next_publish_slot(state, schedule_profile)
+    title = youtube_title_from_filename(state_entry.get("source_name", ""), state_entry.get("source_rev", ""))
     body = {
         "snippet": {
-            "title": "GTA V Gameplay Moment 🎮 #Shorts",
+            "title": title,
             "description": "GTA V gameplay edited by LosChaos.\n#GTA5 #GTAV #GamingShorts #Shorts",
             "tags": ["GTA 5", "GTA V", "GTA gameplay", "Gaming Shorts", "LosChaos"],
             "categoryId": "20",
@@ -410,31 +491,39 @@ def main():
         # One processed clip per invocation; remaining files wait for the next hourly run.
         break
 
-    # Retry publishing of prior processed outputs when credentials and switch are present.
+    # Schedule up to three ready videos per run, never exceeding the configured daily cap.
     if AUTO_PUBLISH and youtube_configured():
         pending = [
             (source_path, entry)
             for source_path, entry in state["files"].items()
             if entry.get("status") == "ready_for_publish" and entry.get("processed_path")
         ]
-        if pending:
-            source_path, entry = sorted(pending, key=lambda pair: pair[1].get("processed_at", ""))[0]
+        pending.sort(key=lambda pair: pair[1].get("processed_at", ""))
+        publish_count = 0
+        for source_path, entry in pending:
+            if publish_count >= MAX_PUBLISH_PER_RUN:
+                break
             with tempfile.TemporaryDirectory(prefix="loschaos-youtube-") as temp:
                 local = Path(temp) / entry["output_name"]
                 try:
                     dbx.download(entry["processed_path"], local)
-                    result = youtube_schedule(local, entry, state)
+                    result = youtube_schedule(local, entry, state, schedule_profile)
                     entry["status"] = "scheduled"
                     entry["youtube_video_id"] = result["video_id"]
                     entry["youtube_publish_at"] = result["publish_at"]
                     entry["youtube_url"] = "https://youtube.com/shorts/" + result["video_id"]
                     entry["scheduled_at"] = datetime.now(timezone.utc).isoformat()
-                    LOG.info("YouTube video scheduled: %s at %s", entry["youtube_url"], result["publish_at"])
+                    entry.pop("publish_error", None)
+                    entry.pop("publish_error_at", None)
+                    dbx.write_state(state, Path(temp) / "state.json")
+                    publish_count += 1
+                    LOG.info("YouTube video scheduled: %s at %s", entry["youtube_url"], entry["youtube_publish_at"])
                 except Exception as exc:
                     entry["publish_error"] = str(exc)[:1000]
                     entry["publish_error_at"] = datetime.now(timezone.utc).isoformat()
                     LOG.exception("YouTube scheduling failed. Processed file remains in Dropbox.")
-                dbx.write_state(state, Path(temp) / "state.json")
+                    dbx.write_state(state, Path(temp) / "state.json")
+        LOG.info("YouTube videos scheduled in this run: %s (limit %s)", publish_count, MAX_PUBLISH_PER_RUN)
     elif not AUTO_PUBLISH:
         LOG.info("AUTO_PUBLISH is false. Processed files remain in Dropbox /Processed for review.")
     elif not youtube_configured():
