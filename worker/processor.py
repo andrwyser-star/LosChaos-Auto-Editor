@@ -432,9 +432,20 @@ def main():
     state.setdefault("version", 1)
     state.setdefault("files", {})
 
-    # Process only new file revisions; one clip per run to control free Actions minutes.
+    schedule_profile = load_schedule_profile()
+    LOG.info(
+        "Schedule profile updated %s; daily cap=%s; slots=%s",
+        schedule_profile.get("updated_at", "default"),
+        schedule_profile.get("max_shorts_per_day", 3),
+        schedule_profile.get("slots_by_weekday", {}),
+    )
+
+    # Process up to three new raw clips per hourly run.
     raw_files = sorted(dbx.list_raw_files(), key=lambda item: item.get("server_modified", ""))
+    processed_count = 0
     for item in raw_files:
+        if processed_count >= MAX_CLIPS_PER_RUN:
+            break
         path = item.get("path_display") or item.get("path_lower")
         if not path:
             continue
@@ -446,7 +457,11 @@ def main():
             continue
 
         name = item["name"]
-        output_name = f"LosChaos_Processed_{slugify(name)}_{datetime.now(IST):%Y%m%d}.mp4"
+        revision_suffix = re.sub(r"[^A-Za-z0-9]", "", rev)[-8:] or "revision"
+        output_name = (
+            f"LosChaos_Processed_{slugify(name)}_"
+            f"{datetime.now(IST):%Y%m%d}_{revision_suffix}.mp4"
+        )
         output_path = PROCESSED_ROOT + "/" + output_name
         LOG.info("Processing new Dropbox clip: %s", path)
 
@@ -460,14 +475,19 @@ def main():
                 dbx.upload(output_path, output_file, overwrite=False)
                 state["files"][path] = {
                     "source_rev": rev,
+                    "source_name": name,
                     "status": "ready_for_publish",
                     "processed_path": output_path,
                     "output_name": output_name,
                     "duration_seconds": round(qa["output"]["duration"], 2),
                     "size_bytes": qa["size"],
+                    "source_dimensions": f'{qa["source"]["width"]}x{qa["source"]["height"]}',
+                    "output_dimensions": f'{qa["output"]["width"]}x{qa["output"]["height"]}',
+                    "output_fps": qa["output"]["fps"],
                     "processed_at": datetime.now(timezone.utc).isoformat(),
                 }
                 dbx.write_state(state, work / "state.json")
+                processed_count += 1
                 LOG.info("Processed and QA-passed: %s (%s bytes)", output_path, qa["size"])
             except Exception as exc:
                 LOG.exception("Clip processing failed: %s", name)
@@ -481,6 +501,7 @@ def main():
                     LOG.exception("Could not write failure diagnostic to Dropbox.")
                 state["files"][path] = {
                     "source_rev": rev,
+                    "source_name": name,
                     "status": "failed",
                     "error": str(exc)[:1000],
                     "failed_at": datetime.now(timezone.utc).isoformat(),
@@ -488,8 +509,7 @@ def main():
                 dbx.write_state(state, work / "state.json")
                 continue
 
-        # One processed clip per invocation; remaining files wait for the next hourly run.
-        break
+    LOG.info("New clips processed in this run: %s (limit %s)", processed_count, MAX_CLIPS_PER_RUN)
 
     # Schedule up to three ready videos per run, never exceeding the configured daily cap.
     if AUTO_PUBLISH and youtube_configured():
