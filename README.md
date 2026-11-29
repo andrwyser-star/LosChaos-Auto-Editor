@@ -48,7 +48,7 @@ For automatic YouTube publishing:
 - Complete the Google consent flow and copy the refresh token it prints.
 - If Google leaves the OAuth app in Testing, refresh tokens can expire after seven days for non-basic scopes. Review Google's OAuth publishing-status requirements before relying on unattended operation.
 
-YouTube API projects that have not completed YouTube's required audit can be restricted to private uploads. Confirm your project's current API status before expecting scheduled public release.
+YouTube's API revision history dated November 2, 2026 says uploads from unverified API projects are no longer restricted to private viewing mode. Check the current quota/compliance guidance for your project before enabling publishing.
 
 ### 3. Add GitHub Actions secrets
 
