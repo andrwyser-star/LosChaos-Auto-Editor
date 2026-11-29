@@ -17,7 +17,6 @@ function Get-Sha256Prefix([string]$Value) {
 }
 
 $expectedChannelId = 'UCTxrP7_dq1Rcx26SuGCgElA'
-$redirectUri = 'http://127.0.0.1:53682/'
 $scope = 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly'
 
 Write-Host ''
@@ -39,12 +38,26 @@ if ([string]::IsNullOrWhiteSpace($clientSecret)) {
     throw 'Google OAuth client secret is required.'
 }
 
-# Generate PKCE verifier and S256 challenge for the desktop-app OAuth flow.
+# Google Desktop OAuth uses a loopback redirect. Reserve a free local port.
+$tcp = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
+$tcp.Start()
+$port = $tcp.LocalEndpoint.Port
+$tcp.Stop()
+
+$redirectUri = 'http://127.0.0.1:' + $port
+$listenerPrefix = $redirectUri + '/'
+
+# Generate PKCE verifier/challenge and an OAuth state value.
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 $randomBytes = New-Object byte[] 48
 $rng.GetBytes($randomBytes)
+$stateBytes = New-Object byte[] 32
+$rng.GetBytes($stateBytes)
 $rng.Dispose()
+
 $codeVerifier = ConvertTo-Base64Url $randomBytes
+$oauthState = ConvertTo-Base64Url $stateBytes
+
 $sha = [System.Security.Cryptography.SHA256]::Create()
 $challengeBytes = $sha.ComputeHash([System.Text.Encoding]::ASCII.GetBytes($codeVerifier))
 $sha.Dispose()
@@ -58,6 +71,7 @@ $params = @{
     access_type = 'offline'
     prompt = 'consent'
     include_granted_scopes = 'true'
+    state = $oauthState
     code_challenge = $codeChallenge
     code_challenge_method = 'S256'
 }
@@ -67,26 +81,27 @@ $query = ($params.Keys | ForEach-Object {
 $authorizeUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' + $query
 
 $listener = New-Object System.Net.HttpListener
-$listener.Prefixes.Add($redirectUri)
+$listener.Prefixes.Add($listenerPrefix)
 try {
     $listener.Start()
 }
 catch {
-    throw 'Could not open the local OAuth callback port 53682. Close any other process using it and run the helper again.'
+    throw 'Could not start the local Google OAuth callback listener. Close security software or another process using the selected port and retry.'
 }
 
 Write-Host ''
 Write-Host 'Opening Google authorization in your browser...' -ForegroundColor Yellow
-Write-Host 'Sign in using the Google account or Brand Account that owns the LosChaos channel.'
+Write-Host 'Choose the Google account or Brand Account that owns LosChaos.'
 Start-Process -FilePath $authorizeUrl
+Write-Host 'Waiting for Google to return to this PowerShell window...'
 
-Write-Host 'Waiting for the Google approval response in this PowerShell window...'
 try {
     $context = $listener.GetContext()
     $authCode = $context.Request.QueryString['code']
     $oauthError = $context.Request.QueryString['error']
+    $returnedState = $context.Request.QueryString['state']
 
-    $html = '<html><body style="font-family:Arial;padding:40px"><h2>Google authorization received</h2><p>You can close this browser tab and return to PowerShell.</p></body></html>'
+    $html = '<html><body style="font-family:Arial;padding:40px"><h2>Google authorization received</h2><p>Return to PowerShell to finish checking the LosChaos channel.</p></body></html>'
     $bytes = [System.Text.Encoding]::UTF8.GetBytes($html)
     $context.Response.ContentType = 'text/html; charset=utf-8'
     $context.Response.ContentLength64 = $bytes.Length
@@ -95,6 +110,9 @@ try {
 
     if ($oauthError) {
         throw ('Google authorization failed: ' + $oauthError)
+    }
+    if ($returnedState -ne $oauthState) {
+        throw 'Google OAuth state did not match. Do not continue; run the helper again.'
     }
     if ([string]::IsNullOrWhiteSpace($authCode)) {
         throw 'Google did not return an authorization code.'
@@ -119,7 +137,7 @@ Write-Host 'Exchanging the authorization code...'
 $tokenResponse = Invoke-RestMethod -Method Post -Uri 'https://oauth2.googleapis.com/token' -Body $tokenBody -ContentType 'application/x-www-form-urlencoded'
 
 if ([string]::IsNullOrWhiteSpace($tokenResponse.refresh_token)) {
-    throw 'Google did not return a refresh token. Run again and ensure the Google consent screen allows offline access.'
+    throw 'Google did not return a refresh token. Run the consent flow again and ensure offline access was granted.'
 }
 
 $verifyBody = @{
