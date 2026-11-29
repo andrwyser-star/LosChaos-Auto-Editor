@@ -42,7 +42,7 @@ Do not commit app secrets or tokens into this repository.
 For automatic YouTube publishing:
 
 - In [Google Cloud Console](https://console.cloud.google.com/), create/select a project and enable **YouTube Data API v3**.
-- Configure the OAuth consent screen for your account and create an **OAuth Client ID** of type **Desktop app**.
+- Configure the OAuth consent screen for your account and create an **OAuth Client ID** of type **Desktop app**. The helper requests upload and read-only access so it can verify the authorized channel is LosChaos before saving a token.
 - Downloading the client JSON is not required; copy the client ID and client secret.
 - Install the requirements locally and run `python scripts/get_youtube_refresh_token.py`.
 - Complete the Google consent flow and copy the refresh token it prints.
@@ -78,6 +78,7 @@ After the hourly `schedule` trigger is enabled, GitHub scheduled jobs may start 
 ## Publishing behavior
 
 - YouTube title/description/tags are conservative defaults and do not guess the clip's exact scene.
+- Before any upload, the worker verifies that Google OAuth controls LosChaos channel ID `UCTxrP7_dq1Rcx26SuGCgElA`. A different channel stops the upload.
 - Videos are scheduled privately for the next available Wednesday, Thursday, or Friday at 4:00 PM Asia/Kolkata, with a maximum of three pipeline-created releases per ISO week.
 - The state file tracks scheduled video IDs and reserved slots to prevent the worker from scheduling its own duplicate.
 - The worker does not read the existing Metricool calendar; check for pre-existing/manual uploads before enabling `AUTO_PUBLISH` for the first time.
