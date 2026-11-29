@@ -88,7 +88,7 @@ After the hourly `schedule` trigger is enabled, GitHub scheduled jobs may start 
 
 ## GitHub Actions allowance
 
-GitHub Free currently includes 2,000 standard Linux runner minutes per month for private repositories (check the current billing page because allowances and billing rules can change). An hourly poll is roughly 720 runs per 30-day month before video processing; real usage depends on runner duration and any other Actions workflows on the account. The workflow uses one hourly GitHub-hosted job and installs FFmpeg on its temporary runner. Billable time for private-repository jobs is rounded up to the next minute, so the 24 daily polling runs use at least about 720 included minutes in a 30-day month before longer processing jobs are counted. Monitor **Settings → Billing and licensing → Actions** and set a spending budget / disable paid overages so the worker cannot create unexpected charges. GitHub schedule runs are best-effort and may be delayed or dropped during high load.
+GitHub Free currently includes 2,000 standard Linux runner minutes per month for private repositories (check the current billing page because allowances and billing rules can change). An hourly poll is about 720 workflow jobs per 30-day month. GitHub rounds billable private-repository jobs up to the next minute, so the polling baseline is roughly 720 included minutes before any run that lasts longer than a minute and before other Actions workflows on the account. The workflow uses one hourly GitHub-hosted job and installs FFmpeg on its temporary runner. Billable time for private-repository jobs is rounded up to the next minute, so the 24 daily polling runs use at least about 720 included minutes in a 30-day month before longer processing jobs are counted. Monitor **Settings → Billing and licensing → Actions** and set a spending budget / disable paid overages so the worker cannot create unexpected charges. GitHub schedule runs are best-effort and may be delayed or dropped during high load.
 
 ## Folder layout
 
@@ -97,6 +97,8 @@ GitHub Free currently includes 2,000 standard Linux runner minutes per month for
 /Processed/             processed MP4s
 /Failed/                diagnostic text for files that failed validation
 /AutomationState/       processed.json state ledger
+
+Repository `config/schedule_profiles.json` stores Metricool-derived posting slots and upcoming calendar blocks.
 ```
 
 ## Security
