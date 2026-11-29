@@ -303,10 +303,17 @@ def youtube_schedule(file_path: Path, state_entry: dict, state: dict):
         token_uri="https://oauth2.googleapis.com/token",
         client_id=os.environ["YOUTUBE_CLIENT_ID"],
         client_secret=os.environ["YOUTUBE_CLIENT_SECRET"],
-        scopes=["https://www.googleapis.com/auth/youtube.upload"],
+        scopes=["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"],
     )
     credentials.refresh(Request())
     service = build("youtube", "v3", credentials=credentials, cache_discovery=False)
+
+    # Hard stop if this OAuth account is not the configured LosChaos channel.
+    expected_channel_id = "UCTxrP7_dq1Rcx26SuGCgElA"
+    channel_response = service.channels().list(part="id,snippet", mine=True).execute()
+    authorized_channels = channel_response.get("items", [])
+    if not any(item.get("id") == expected_channel_id for item in authorized_channels):
+        raise WorkerError("YouTube OAuth account does not match the LosChaos channel ID. No video was uploaded.")
 
     publish_at = next_publish_slot(state)
     body = {
