@@ -289,8 +289,8 @@ def _local_slot_key(value: str) -> str:
     return parsed.astimezone(IST).isoformat(timespec="minutes")
 
 
-def next_publish_slot(state, schedule_profile):
-    now = datetime.now(IST)
+def next_publish_slot(state, schedule_profile, now=None):
+    now = now or datetime.now(IST)
     max_per_day = int(schedule_profile.get("max_shorts_per_day", 3))
     lead_minutes = int(schedule_profile.get("min_lead_minutes", 30))
     min_gap_hours = int(schedule_profile.get("min_gap_hours", 4))
