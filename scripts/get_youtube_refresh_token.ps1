@@ -39,7 +39,7 @@ if ([string]::IsNullOrWhiteSpace($clientSecret)) {
 }
 
 # Google Desktop OAuth uses a loopback redirect. Reserve a free local port.
-$tcp = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
+$tcp = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
 $tcp.Start()
 $port = $tcp.LocalEndpoint.Port
 $tcp.Stop()
