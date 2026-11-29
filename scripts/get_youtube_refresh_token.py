@@ -2,8 +2,10 @@
 """Interactive one-time Google OAuth helper for YouTube Data API uploads."""
 import getpass
 from google_auth_oauthlib.flow import InstalledAppFlow
+from googleapiclient.discovery import build
 
-SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"]
+EXPECTED_CHANNEL_ID = "UCTxrP7_dq1Rcx26SuGCgElA"
 
 def main():
     client_id = input("Google OAuth Desktop client ID: ").strip()
@@ -31,6 +33,14 @@ def main():
     )
     if not credentials.refresh_token:
         raise SystemExit("No refresh token returned. Revoke this app's access in Google Account settings and run again with prompt=consent.")
+
+    # Ensure this Google login controls the LosChaos channel before saving its token.
+    service = build("youtube", "v3", credentials=credentials, cache_discovery=False)
+    response = service.channels().list(part="id,snippet", mine=True).execute()
+    channels = response.get("items", [])
+    if not any(item.get("id") == EXPECTED_CHANNEL_ID for item in channels):
+        raise SystemExit("Wrong Google channel authorized. Expected LosChaos channel ID: " + EXPECTED_CHANNEL_ID + ". Do not save this token; authorize the Google account/Brand channel that owns LosChaos.")
+    print("Verified YouTube channel: LosChaos (" + EXPECTED_CHANNEL_ID + ")")
     print("\nYouTube refresh token (add this as GitHub secret YOUTUBE_REFRESH_TOKEN):\n")
     print(credentials.refresh_token)
     print("\nDo not share or commit this token.")
