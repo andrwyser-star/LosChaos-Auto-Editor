@@ -293,35 +293,42 @@ def next_publish_slot(state, schedule_profile):
     now = datetime.now(IST)
     max_per_day = int(schedule_profile.get("max_shorts_per_day", 3))
     lead_minutes = int(schedule_profile.get("min_lead_minutes", 30))
+    min_gap_hours = int(schedule_profile.get("min_gap_hours", 4))
     slots_by_weekday = schedule_profile.get("slots_by_weekday", {})
-    blocked = set()
-    for value in schedule_profile.get("blocked_slots", []):
-        try:
-            blocked.add(_local_slot_key(str(value)))
-        except (TypeError, ValueError):
-            LOG.warning("Ignoring invalid blocked Metricool slot: %r", value)
 
-    reserved = set()
-    daily_counts = {}
+    # Combine GitHub worker reservations with Metricool calendar blocks.
+    reserved_datetimes = set()
     for item in state.get("files", {}).values():
         value = item.get("youtube_publish_at")
         if not value or item.get("status") != "scheduled":
             continue
         try:
-            scheduled_local = datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(IST)
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            reserved_datetimes.add(parsed.astimezone(IST))
         except ValueError:
             continue
-        reserved.add(scheduled_local.isoformat(timespec="minutes"))
-        day_key = scheduled_local.date().isoformat()
-        daily_counts[day_key] = daily_counts.get(day_key, 0) + 1
+
+    blocked_datetimes = set()
+    for value in schedule_profile.get("blocked_slots", []):
+        try:
+            parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=IST)
+            blocked_datetimes.add(parsed.astimezone(IST))
+        except (TypeError, ValueError):
+            LOG.warning("Ignoring invalid blocked Metricool slot: %r", value)
+
+    occupied_datetimes = reserved_datetimes | blocked_datetimes
+    minimum_gap = timedelta(hours=min_gap_hours)
 
     for offset in range(0, 31):
         day = (now + timedelta(days=offset)).date()
-        day_key = day.isoformat()
-        if daily_counts.get(day_key, 0) >= max_per_day:
-            continue
         day_name = day.strftime("%A").lower()
         slots = slots_by_weekday.get(day_name, ["10:00", "14:00", "18:00"])
+        day_occupied = [value for value in occupied_datetimes if value.date() == day]
+        if len(day_occupied) >= max_per_day:
+            continue
+
         for slot in sorted(slots):
             try:
                 hour, minute = [int(part) for part in str(slot).split(":", 1)]
@@ -334,15 +341,18 @@ def next_publish_slot(state, schedule_profile):
             candidate = datetime.combine(day, time(hour, minute), tzinfo=IST)
             if candidate <= now + timedelta(minutes=lead_minutes):
                 continue
-            local_key = candidate.isoformat(timespec="minutes")
-            if local_key in reserved or local_key in blocked:
+            if any(abs(candidate - occupied) < minimum_gap for occupied in day_occupied):
                 continue
 
             utc_value = candidate.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
-            LOG.info("Selected YouTube publication slot %s IST (Metricool profile: %s)", local_key, schedule_profile.get("updated_at", "default"))
+            LOG.info(
+                "Selected YouTube publication slot %s IST (Metricool profile: %s)",
+                candidate.isoformat(timespec="minutes"),
+                schedule_profile.get("updated_at", "default"),
+            )
             return utc_value
 
-    raise WorkerError("No available YouTube publication slot in the next 31 days. Check daily limit and Metricool blocked slots.")
+    raise WorkerError("No available YouTube publication slot in the next 31 days. Check daily cap, spacing and Metricool blocked slots.")
 
 
 def youtube_title_from_filename(source_name: str, source_rev: str) -> str:
@@ -443,8 +453,9 @@ def main():
     # Process up to three new raw clips per hourly run.
     raw_files = sorted(dbx.list_raw_files(), key=lambda item: item.get("server_modified", ""))
     processed_count = 0
+    attempted_count = 0
     for item in raw_files:
-        if processed_count >= MAX_CLIPS_PER_RUN:
+        if attempted_count >= MAX_CLIPS_PER_RUN:
             break
         path = item.get("path_display") or item.get("path_lower")
         if not path:
@@ -456,6 +467,7 @@ def main():
         }:
             continue
 
+        attempted_count += 1
         name = item["name"]
         revision_suffix = re.sub(r"[^A-Za-z0-9]", "", rev)[-8:] or "revision"
         output_name = (
@@ -509,7 +521,7 @@ def main():
                 dbx.write_state(state, work / "state.json")
                 continue
 
-    LOG.info("New clips processed in this run: %s (limit %s)", processed_count, MAX_CLIPS_PER_RUN)
+    LOG.info("New clips attempted in this run: %s (limit %s); successful exports: %s", attempted_count, MAX_CLIPS_PER_RUN, processed_count)
 
     # Schedule up to three ready videos per run, never exceeding the configured daily cap.
     if AUTO_PUBLISH and youtube_configured():
