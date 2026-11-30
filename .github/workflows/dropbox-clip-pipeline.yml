@@ -20,12 +20,11 @@ jobs:
       DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
       DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
       DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
-      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-      YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+      APPS_SCRIPT_WEBHOOK_URL: ${{ secrets.APPS_SCRIPT_WEBHOOK_URL }}
+      APPS_SCRIPT_WEBHOOK_SECRET: ${{ secrets.APPS_SCRIPT_WEBHOOK_SECRET }}
       AUTO_PUBLISH: ${{ vars.AUTO_PUBLISH || 'false' }}
       MAX_SHORT_SECONDS: "180"
-      MAX_UPLOAD_MB: "100"
+      MAX_UPLOAD_MB: "45"
       MAX_CLIPS_PER_RUN: "3"
       MAX_PUBLISH_PER_RUN: "3"
       TZ: Asia/Kolkata
@@ -53,12 +52,23 @@ jobs:
       - name: Install base Python dependencies
         run: python -m pip install -r requirements.txt
 
-      - name: Install YouTube dependencies only when publishing is enabled
-        if: vars.AUTO_PUBLISH == 'true'
-        run: python -m pip install -r requirements-youtube.txt
-
       - name: Run scheduler unit tests
         run: python -m unittest discover -s tests -v
+
+      - name: Validate publisher configuration when auto-publishing is enabled
+        if: vars.AUTO_PUBLISH == 'true'
+        run: |
+          python - <<'PY'
+          import os, sys
+          required = ["APPS_SCRIPT_WEBHOOK_URL", "APPS_SCRIPT_WEBHOOK_SECRET"]
+          missing = [name for name in required if not os.getenv(name)]
+          if missing:
+              print("Missing Apps Script publisher secrets: " + ", ".join(missing))
+              sys.exit(1)
+          if not os.getenv("APPS_SCRIPT_WEBHOOK_URL", "").endswith("/exec"):
+              print("APPS_SCRIPT_WEBHOOK_URL must be a deployed Apps Script /exec URL.")
+              sys.exit(1)
+          PY
 
       - name: Validate required Dropbox configuration
         run: |
