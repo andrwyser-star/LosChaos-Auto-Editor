@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "updated_at": "2026-11-29T16:03:00+05:30",
+  "updated_at": "2026-11-30T09:41:30+05:30",
   "timezone": "Asia/Calcutta",
-  "source": "Metricool YouTube best-time report for 2026-11-30 through 2026-12-06",
+  "source": "Metricool YouTube best-time report for 2026-11-30 through 2026-12-06; three hourly slots per weekday optimized within 09:00-21:00 IST with at least four hours between slots. Metricool upcoming 14-day YouTube scheduled-post calendar checked 2026-11-30 and returned no scheduled posts.",
   "max_shorts_per_day": 3,
   "min_gap_hours": 4,
   "min_lead_minutes": 30,
