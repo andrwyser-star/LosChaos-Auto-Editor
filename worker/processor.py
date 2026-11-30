@@ -29,7 +29,7 @@ SUPPORTED = {".mp4", ".mov", ".mkv", ".webm"}
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 IST = ZoneInfo("Asia/Kolkata")
 MAX_SECONDS = int(os.getenv("MAX_SHORT_SECONDS", "180"))
-MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "100")) * 1024 * 1024
+MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "45")) * 1024 * 1024
 MAX_CLIPS_PER_RUN = max(1, int(os.getenv("MAX_CLIPS_PER_RUN", "3")))
 MAX_PUBLISH_PER_RUN = max(1, int(os.getenv("MAX_PUBLISH_PER_RUN", "3")))
 AUTO_PUBLISH = os.getenv("AUTO_PUBLISH", "false").strip().lower() == "true"
@@ -135,6 +135,13 @@ class Dropbox:
             raise WorkerError(f"Dropbox download failed ({response.status_code}): {response.text[:400]}")
         destination.write_bytes(response.content)
 
+    def temporary_link(self, path):
+        result = self.api("files/get_temporary_link", {"path": path})
+        link = result.get("link")
+        if not link:
+            raise WorkerError("Dropbox did not return a temporary download link.")
+        return link
+
     def upload(self, path, source, overwrite=False):
         args = {
             "path": path,
@@ -229,9 +236,9 @@ def process_video(source: Path, output: Path):
         "-i", str(source),
         "-filter_complex", filters,
         "-map", "[v]", "-map", "0:a?",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-        "-maxrate", "5M", "-bufsize", "10M",
-        "-c:a", "aac", "-b:a", "160k",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+        "-maxrate", "1700k", "-bufsize", "3400k",
+        "-c:a", "aac", "-b:a", "128k",
         "-map_metadata", "-1", "-map_chapters", "-1",
         "-movflags", "+faststart", "-metadata", "comment=",
         str(output),
@@ -377,54 +384,70 @@ def youtube_title_from_filename(source_name: str, source_rev: str) -> str:
 
 
 def youtube_configured():
-    required = ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")
-    return all(os.getenv(key) for key in required)
-
-
-def youtube_schedule(file_path: Path, state_entry: dict, state: dict, schedule_profile: dict):
-    from google.oauth2.credentials import Credentials
-    from google.auth.transport.requests import Request
-    from googleapiclient.discovery import build
-    from googleapiclient.http import MediaFileUpload
-
-    credentials = Credentials(
-        token=None,
-        refresh_token=os.environ["YOUTUBE_REFRESH_TOKEN"],
-        token_uri="https://oauth2.googleapis.com/token",
-        client_id=os.environ["YOUTUBE_CLIENT_ID"],
-        client_secret=os.environ["YOUTUBE_CLIENT_SECRET"],
-        scopes=["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"],
+    return bool(
+        os.getenv("APPS_SCRIPT_WEBHOOK_URL")
+        and os.getenv("APPS_SCRIPT_WEBHOOK_SECRET")
     )
-    credentials.refresh(Request())
-    service = build("youtube", "v3", credentials=credentials, cache_discovery=False)
 
-    # Hard stop if this OAuth account is not the configured LosChaos channel.
-    expected_channel_id = "UCTxrP7_dq1Rcx26SuGCgElA"
-    channel_response = service.channels().list(part="id,snippet", mine=True).execute()
-    authorized_channels = channel_response.get("items", [])
-    if not any(item.get("id") == expected_channel_id for item in authorized_channels):
-        raise WorkerError("YouTube OAuth account does not match the LosChaos channel ID. No video was uploaded.")
+
+def youtube_schedule(dbx, state_entry: dict, state: dict, schedule_profile: dict):
+    webhook_url = os.environ["APPS_SCRIPT_WEBHOOK_URL"].strip()
+    webhook_secret = os.environ["APPS_SCRIPT_WEBHOOK_SECRET"].strip()
+    if not webhook_url.startswith("https://script.google.com/macros/s/") or not webhook_url.endswith("/exec"):
+        raise WorkerError("APPS_SCRIPT_WEBHOOK_URL must be the deployed Google Apps Script /exec URL.")
 
     publish_at = next_publish_slot(state, schedule_profile)
-    title = youtube_title_from_filename(state_entry.get("source_name", ""), state_entry.get("source_rev", ""))
-    body = {
-        "snippet": {
-            "title": title,
-            "description": "GTA V gameplay edited by LosChaos.\n#GTA5 #GTAV #GamingShorts #Shorts",
-            "tags": ["GTA 5", "GTA V", "GTA gameplay", "Gaming Shorts", "LosChaos"],
-            "categoryId": "20",
-        },
-        "status": {
-            "privacyStatus": "private",
-            "publishAt": publish_at,
-        },
+    title = youtube_title_from_filename(
+        state_entry.get("source_name", ""),
+        state_entry.get("source_rev", ""),
+    )
+    processed_path = state_entry.get("processed_path")
+    if not processed_path:
+        raise WorkerError("Processed Dropbox path is missing.")
+    download_url = dbx.temporary_link(processed_path)
+
+    identity = str(processed_path) + "|" + str(state_entry.get("source_rev", ""))
+    idempotency_key = __import__("hashlib").sha256(identity.encode("utf-8")).hexdigest()
+    payload = {
+        "secret": webhook_secret,
+        "idempotencyKey": idempotency_key,
+        "downloadUrl": download_url,
+        "fileName": state_entry.get("output_name", "LosChaos-Short.mp4"),
+        "title": title,
+        "description": "GTA V gameplay edited by LosChaos.\n#GTA5 #GTAV #GamingShorts #Shorts",
+        "tags": ["GTA 5", "GTA V", "GTA gameplay", "Gaming Shorts", "LosChaos"],
+        "publishAt": publish_at,
     }
-    media = MediaFileUpload(str(file_path), mimetype="video/mp4", chunksize=8 * 1024 * 1024, resumable=True)
-    request = service.videos().insert(part="snippet,status", body=body, media_body=media)
-    response = None
-    while response is None:
-        _, response = request.next_chunk()
-    return {"video_id": response["id"], "publish_at": publish_at}
+
+    try:
+        response = requests.post(
+            webhook_url,
+            json=payload,
+            timeout=(30, 360),
+        )
+    except requests.RequestException as exc:
+        raise WorkerError(f"Apps Script publisher request failed: {exc}") from exc
+
+    try:
+        data = response.json()
+    except ValueError as exc:
+        raise WorkerError(
+            f"Apps Script publisher returned non-JSON content (HTTP {response.status_code})."
+        ) from exc
+
+    if response.status_code >= 400 or not data.get("ok"):
+        message = str(data.get("error", "Unknown Apps Script publisher error"))[:1000]
+        raise WorkerError(f"Apps Script YouTube publisher failed: {message}")
+
+    video_id = data.get("videoId")
+    if not video_id:
+        raise WorkerError("Apps Script publisher returned success without a YouTube video ID.")
+    actual_publish_at = data.get("publishAt") or publish_at
+    return {
+        "video_id": video_id,
+        "publish_at": actual_publish_at,
+        "video_url": data.get("videoUrl") or ("https://youtube.com/shorts/" + video_id),
+    }
 
 
 def slugify(name):
@@ -535,25 +558,24 @@ def main():
         for source_path, entry in pending:
             if publish_count >= MAX_PUBLISH_PER_RUN:
                 break
-            with tempfile.TemporaryDirectory(prefix="loschaos-youtube-") as temp:
-                local = Path(temp) / entry["output_name"]
-                try:
-                    dbx.download(entry["processed_path"], local)
-                    result = youtube_schedule(local, entry, state, schedule_profile)
-                    entry["status"] = "scheduled"
-                    entry["youtube_video_id"] = result["video_id"]
-                    entry["youtube_publish_at"] = result["publish_at"]
-                    entry["youtube_url"] = "https://youtube.com/shorts/" + result["video_id"]
-                    entry["scheduled_at"] = datetime.now(timezone.utc).isoformat()
-                    entry.pop("publish_error", None)
-                    entry.pop("publish_error_at", None)
+            try:
+                result = youtube_schedule(dbx, entry, state, schedule_profile)
+                entry["status"] = "scheduled"
+                entry["youtube_video_id"] = result["video_id"]
+                entry["youtube_publish_at"] = result["publish_at"]
+                entry["youtube_url"] = result["video_url"]
+                entry["scheduled_at"] = datetime.now(timezone.utc).isoformat()
+                entry.pop("publish_error", None)
+                entry.pop("publish_error_at", None)
+                with tempfile.TemporaryDirectory(prefix="loschaos-state-") as temp:
                     dbx.write_state(state, Path(temp) / "state.json")
-                    publish_count += 1
-                    LOG.info("YouTube video scheduled: %s at %s", entry["youtube_url"], entry["youtube_publish_at"])
-                except Exception as exc:
-                    entry["publish_error"] = str(exc)[:1000]
-                    entry["publish_error_at"] = datetime.now(timezone.utc).isoformat()
-                    LOG.exception("YouTube scheduling failed. Processed file remains in Dropbox.")
+                publish_count += 1
+                LOG.info("YouTube video scheduled: %s at %s", entry["youtube_url"], entry["youtube_publish_at"])
+            except Exception as exc:
+                entry["publish_error"] = str(exc)[:1000]
+                entry["publish_error_at"] = datetime.now(timezone.utc).isoformat()
+                LOG.exception("YouTube scheduling failed. Processed video remains in Dropbox.")
+                with tempfile.TemporaryDirectory(prefix="loschaos-state-") as temp:
                     dbx.write_state(state, Path(temp) / "state.json")
         LOG.info("YouTube videos scheduled in this run: %s (limit %s)", publish_count, MAX_PUBLISH_PER_RUN)
     elif not AUTO_PUBLISH:
