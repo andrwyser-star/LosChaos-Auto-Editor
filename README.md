@@ -37,29 +37,26 @@ Copy the refresh token directly into GitHub secret `DROPBOX_REFRESH_TOKEN`. Neve
 
 Do not commit app secrets or tokens into this repository.
 
-### 2. YouTube API OAuth (project account may differ from channel account)
+### 2. Free YouTube publishing through your own Google Apps Script (no custom domain or OAuth client)
 
-**Two-account setup is supported:**
+The production OAuth app/domain requirement can be avoided for this one-owner automation by using Apps Script's built-in authorization. Create the Apps Script project while signed in as the **Google account that owns the LosChaos YouTube channel**. Do not create a separate OAuth client, do not fill in a custom homepage/privacy URL, and do not link this script to the alternate Google Cloud project.
 
-- **Cloud/project account:** The Google account that can create and own the Google Cloud project and OAuth client. This can be a different Google account from the one that owns LosChaos.
-- **YouTube/channel account:** The Google account that actually owns and controls the LosChaos YouTube channel. This account must complete the OAuth consent. The worker verifies channel ID `UCTxrP7_dq1Rcx26SuGCgElA` before any upload.
+1. Open [script.google.com](https://script.google.com/) while signed in as the LosChaos channel owner and create a **New project** named `LosChaos YouTube Publisher`.
+2. In **Services** (left side of editor), click **+ Add a service**, select **YouTube Data API v3**, and click **Add**.
+3. In the repository, open `apps-script/Code.gs`. Copy the entire file into the Apps Script editor's `Code.gs`, replacing its starter code.
+4. In Apps Script **Project Settings**, enable **Show "appsscript.json" manifest file in editor**. Open `appsscript.json` and replace it with the repository's `apps-script/appsscript.json`. Save the project.
+5. From the function selector, run `testLosChaosChannel`. Approve Google's permission prompt using the channel-owner account. The execution log must show channel ID `UCTxrP7_dq1Rcx26SuGCgElA`. If it shows a different ID, stop; do not deploy.
+6. Select and run `createWebhookSecret`. Open **Execution log**, copy the generated secret and keep it private.
+7. Click **Deploy → New deployment → Select type → Web app**. Set **Execute as: Me** and **Who has access: Anyone**. Deploy and authorize if asked. Copy the Web app URL; it must end in `/exec`. The endpoint is protected by the long webhook secret, so never publish that secret or URL.
+8. In GitHub → **Settings → Secrets and variables → Actions**, add:
+   - `APPS_SCRIPT_WEBHOOK_URL` = deployed Web app URL ending in `/exec`
+   - `APPS_SCRIPT_WEBHOOK_SECRET` = secret from `createWebhookSecret`
+9. Keep the three Dropbox secrets. You no longer need `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, or `YOUTUBE_REFRESH_TOKEN` for this publishing route.
+10. In GitHub → **Settings → Secrets and variables → Actions → Variables**, set `AUTO_PUBLISH=true` only after the Apps Script test and deployment are complete.
 
-When the Cloud project is created using a different Google account:
+Apps Script's official YouTube advanced service uses the YouTube Data API and prompts the script owner for authorization. It does not require you to build a separate OAuth consent screen/client. If Google displays an unverified-app warning, this is a personal-use script; review the requested scopes and proceed only if the script is the one you created and the channel ID test succeeds.
 
-1. In Google Cloud Console, create/select the project and enable **YouTube Data API v3**.
-2. Configure the OAuth audience as **External** (not Personal mode). Personal mode only lets the project creator authorize, so it is unsuitable when the project owner and YouTube channel account differ.
-3. Add the **YouTube/channel account email** under **Test users** while the app is in Testing.
-4. Create an OAuth Client ID of type **Desktop app**.
-5. Install the helper dependencies locally:
-   `python -m pip install -r requirements-youtube.txt`
-6. Run `python scripts/get_youtube_refresh_token.py`.
-7. When the browser opens, sign in using the **YouTube/channel account**, not merely the Cloud project owner. Approve the requested upload and read-only scopes. The helper checks that the authorized channel is exactly LosChaos and will refuse to print a token if the channel ID does not match.
-
-If the YouTube channel is a Brand Account, use the Google account that owns/manages the Brand Account through API-compatible Brand Account access. YouTube's newer Studio channel-permission roles cannot manage channels through YouTube APIs; the primary owner account is the safest authorization identity. Do not share Google passwords.
-
-**Long-term token warning:** For an External OAuth app in **Testing**, Google issues refresh tokens that expire after 7 days for scopes beyond basic identity. Do not leave the production automation in Testing. After the one-account flow is verified, move the app to **In production**. For a personal/limited-audience app, Google may allow continued use without full verification (with an unverified-app warning and a limit on new users); if the Cloud Console explicitly requires scope verification for the scopes it classifies as sensitive/restricted, follow that screen's instructions. Google also offers a one-user **Personal mode**, which avoids verification and 7-day test-token expiration, but it only works when the project creator is also the YouTube authorizing account, so it does not fit the split-account setup.
-
-No Google Cloud VM, storage bucket, Cloud Run service, free trial, or paid billing product is required by this worker. The YouTube Data API uses daily quotas; check the project's Quotas page. At 2–3 uploads per day, the default 100 `videos.insert` calls/day bucket is ample. Do not enable billing or add a payment method just for YouTube uploads. If Google Cloud blocks project creation or the channel account is blocked by an administrator/security policy, resolve that restriction through Google or the administrator; do not try to bypass an account suspension.
+**Free-tier constraints:** Apps Script executions have a 6-minute maximum and `UrlFetchApp` responses are limited to 50 MB on consumer accounts. This worker therefore limits the processed MP4 to 45 MB. Large or slow uploads can still time out; those will remain in Dropbox and be reported as publish failures. The video upload itself still uses YouTube Data API quota.
 
 
 ### 3. Add GitHub Actions secrets
@@ -71,13 +68,12 @@ Open this private repository → **Settings → Secrets and variables → Action
 | `DROPBOX_APP_KEY` | Dropbox app key |
 | `DROPBOX_APP_SECRET` | Dropbox app secret |
 | `DROPBOX_REFRESH_TOKEN` | Dropbox OAuth refresh token |
-| `YOUTUBE_CLIENT_ID` | Google OAuth desktop client ID |
-| `YOUTUBE_CLIENT_SECRET` | Google OAuth desktop client secret |
-| `YOUTUBE_REFRESH_TOKEN` | Google OAuth refresh token |
+| `APPS_SCRIPT_WEBHOOK_URL` | Deployed Google Apps Script Web app URL ending in `/exec` |
+| `APPS_SCRIPT_WEBHOOK_SECRET` | Secret generated inside the Apps Script project |
 
 For the first test, add only the three Dropbox secrets. Keep YouTube credentials unset; the worker will process and save the MP4 to Dropbox `/Processed` without publishing.
 
-After checking the first processed file, complete the YouTube OAuth setup, verify the helper reports the exact LosChaos channel ID, add the three YouTube secrets and then set repository variable `AUTO_PUBLISH=true` to enable automatic scheduling. This is the publishing switch. The workflow itself remains off for publishing until this variable is changed.
+After checking the first processed file, deploy the Apps Script publisher as described above, verify `testLosChaosChannel` reports the exact LosChaos channel ID, add the two Apps Script secrets and then set repository variable `AUTO_PUBLISH=true` to enable automatic scheduling. This is the publishing switch. The workflow itself remains off for publishing until this variable is changed.
 
 ### 4. Run a test
 
