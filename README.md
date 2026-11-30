@@ -71,9 +71,9 @@ Open this private repository → **Settings → Secrets and variables → Action
 | `APPS_SCRIPT_WEBHOOK_URL` | Deployed Google Apps Script Web app URL ending in `/exec` |
 | `APPS_SCRIPT_WEBHOOK_SECRET` | Secret generated inside the Apps Script project |
 
-For the first test, add only the three Dropbox secrets. Keep YouTube credentials unset; the worker will process and save the MP4 to Dropbox `/Processed` without publishing.
+For the first test, add only the three Dropbox secrets. Leave `AUTO_PUBLISH` unset or `false`; the worker will process and save the MP4 to Dropbox `/Processed` without publishing.
 
-After checking the first processed file, deploy the Apps Script publisher as described above, verify `testLosChaosChannel` reports the exact LosChaos channel ID, add the two Apps Script secrets and then set repository variable `AUTO_PUBLISH=true` to enable automatic scheduling. This is the publishing switch. The workflow itself remains off for publishing until this variable is changed.
+After checking the first processed file, deploy the Apps Script publisher as described above, verify `testLosChaosChannel` reports the exact LosChaos channel ID, add the two Apps Script secrets and only then set repository variable `AUTO_PUBLISH=true` to enable automatic scheduling. This is the publishing switch.
 
 ### 4. Run a test
 
