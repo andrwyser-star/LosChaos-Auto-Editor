@@ -1,22 +1,12 @@
 {
   "version": 1,
-  "updated_at": "2026-12-01T09:56:24+05:30",
+  "updated_at": "2026-12-02T09:27:55+05:30",
   "timezone": "Asia/Calcutta",
-  "source": "Metricool YouTube best-time report for 2026-12-01 through 2026-12-07; three hourly slots per weekday optimized within 09:00-21:00 IST with at least four hours between slots. Metricool upcoming 14-day YouTube calendar checked 2026-12-01; one returned item had status PUBLISHED at 2026-12-01T01:59:00 Asia/Calcutta, with no future scheduled YouTube posts; blocked_slots therefore empty.",
+  "source": "Metricool YouTube best-time report for 2026-12-02 through 2026-12-08; three hourly slots per weekday optimized within 09:00-21:00 IST with at least four hours between slots. Metricool upcoming 14-day YouTube calendar checked 2026-12-02; no future scheduled YouTube posts returned; blocked_slots empty.",
   "max_shorts_per_day": 3,
   "min_gap_hours": 4,
   "min_lead_minutes": 30,
   "slots_by_weekday": {
-    "monday": [
-      "10:00",
-      "14:00",
-      "18:00"
-    ],
-    "tuesday": [
-      "10:00",
-      "14:00",
-      "18:00"
-    ],
     "wednesday": [
       "10:00",
       "14:00",
@@ -38,6 +28,16 @@
       "18:00"
     ],
     "sunday": [
+      "10:00",
+      "14:00",
+      "18:00"
+    ],
+    "monday": [
+      "10:00",
+      "14:00",
+      "18:00"
+    ],
+    "tuesday": [
       "10:00",
       "14:00",
       "18:00"
