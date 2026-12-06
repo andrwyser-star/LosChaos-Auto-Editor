@@ -1,47 +1,19 @@
 {
   "version": 1,
-  "updated_at": "2026-12-05T09:35:55+05:30",
+  "updated_at": "2026-12-06T09:22:07+05:30",
   "timezone": "Asia/Calcutta",
-  "source": "Metricool YouTube best-time report for 2026-12-05 through 2026-12-11; complete hourly scores for all seven weekdays; three slots per weekday optimized within 09:00-21:00 IST with at least four hours between slots. Metricool upcoming 14-day YouTube calendar checked 2026-12-05; no future scheduled YouTube posts returned; blocked_slots empty.",
+  "source": "Metricool YouTube best-time report for 2026-12-06 through 2026-12-12; complete hourly scores for all seven weekdays. Three slots per weekday selected by maximizing combined hourly score within 09:00-21:00 IST with at least four hours between slots. Metricool upcoming 14-day YouTube calendar checked 2026-12-06; no future scheduled YouTube posts returned; blocked_slots empty.",
   "max_shorts_per_day": 3,
   "min_gap_hours": 4,
   "min_lead_minutes": 30,
   "slots_by_weekday": {
-    "saturday": [
-      "10:00",
-      "14:00",
-      "18:00"
-    ],
-    "sunday": [
-      "10:00",
-      "14:00",
-      "18:00"
-    ],
-    "monday": [
-      "10:00",
-      "14:00",
-      "18:00"
-    ],
-    "tuesday": [
-      "10:00",
-      "14:00",
-      "18:00"
-    ],
-    "wednesday": [
-      "10:00",
-      "14:00",
-      "18:00"
-    ],
-    "thursday": [
-      "10:00",
-      "14:00",
-      "18:00"
-    ],
-    "friday": [
-      "10:00",
-      "14:00",
-      "18:00"
-    ]
+    "saturday": ["10:00", "14:00", "18:00"],
+    "sunday": ["10:00", "14:00", "18:00"],
+    "monday": ["10:00", "14:00", "18:00"],
+    "tuesday": ["10:00", "14:00", "18:00"],
+    "wednesday": ["10:00", "14:00", "18:00"],
+    "thursday": ["10:00", "14:00", "18:00"],
+    "friday": ["10:00", "14:00", "18:00"]
   },
   "blocked_slots": [],
   "notes": "Three daily slots selected by maximizing total Metricool hour score with a minimum four-hour gap, within 09:00-21:00 IST. blocked_slots is refreshed from Metricool's upcoming scheduled YouTube calendar by the daily Growth Manager."
