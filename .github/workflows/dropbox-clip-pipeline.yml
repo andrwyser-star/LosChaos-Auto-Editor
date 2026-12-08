@@ -4,6 +4,13 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "53 * * * *"
+  push:
+    branches:
+      - main
+    paths:
+      - "worker/**"
+      - "tests/**"
+      - ".github/workflows/dropbox-clip-pipeline.yml"
 
 concurrency:
   group: loschaos-dropbox-clip-pipeline
