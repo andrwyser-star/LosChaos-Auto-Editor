@@ -10,7 +10,6 @@ on:
     paths:
       - "worker/**"
       - "tests/**"
-      - ".github/workflows/dropbox-clip-pipeline.yml"
 
 concurrency:
   group: loschaos-dropbox-clip-pipeline
@@ -43,7 +42,6 @@ jobs:
       - name: Ensure FFmpeg and font are available
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
-            sudo apt-get update
             sudo apt-get install -y ffmpeg
           fi
           if [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf ]; then
