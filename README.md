@@ -39,6 +39,8 @@ Do not commit app secrets or tokens into this repository.
 
 ### 2. Free YouTube publishing through your own Google Apps Script (no custom domain or OAuth client)
 
+**Important:** This repository's current publisher uses the Apps Script webhook described below. The Desktop OAuth helper scripts `scripts/get_youtube_refresh_token.py` and `scripts/get_youtube_refresh_token.ps1` are legacy and are not used by the worker. You do not need the Google Cloud OAuth client you created earlier for this pipeline; do not add its Client ID/Secret/refresh token to GitHub for this route.
+
 The production OAuth app/domain requirement can be avoided for this one-owner automation by using Apps Script's built-in authorization. Create the Apps Script project while signed in as the **Google account that owns the LosChaos YouTube channel**. Do not create a separate OAuth client, do not fill in a custom homepage/privacy URL, and do not link this script to the alternate Google Cloud project.
 
 1. Open [script.google.com](https://script.google.com/) while signed in as the LosChaos channel owner and create a **New project** named `LosChaos YouTube Publisher`.
@@ -73,7 +75,7 @@ Open this private repository → **Settings → Secrets and variables → Action
 
 For the first test, add only the three Dropbox secrets. Leave `AUTO_PUBLISH` unset or `false`; the worker will process and save the MP4 to Dropbox `/Processed` without publishing.
 
-After checking the first processed file, deploy the Apps Script publisher as described above, verify `testLosChaosChannel` reports the exact LosChaos channel ID, add the two Apps Script secrets and only then set repository variable `AUTO_PUBLISH=true` to enable automatic scheduling. This is the publishing switch.
+After checking the first processed file, deploy the Apps Script publisher as described above, verify `testLosChaosChannel` reports the exact LosChaos channel ID, add the two Apps Script secrets and only then set repository variable `AUTO_PUBLISH=true` to enable automatic scheduling. The current workflow logs show `AUTO_PUBLISH=false`, so GitHub is presently processing clips only and is not scheduling YouTube uploads. This is the publishing switch.
 
 ### 4. Run a test
 
@@ -86,7 +88,7 @@ After the hourly `schedule` trigger is enabled, GitHub scheduled jobs may start 
 ## Publishing behavior
 
 - YouTube title uses descriptive words from the source filename when present; opaque filenames receive a generic GTA V title. Description and tags are conservative defaults. The free FFmpeg worker does not visually understand the gameplay scene, create scene-specific hooks, or generate speech captions.
-- Before any upload, the worker verifies that Google OAuth controls LosChaos channel ID `UCTxrP7_dq1Rcx26SuGCgElA`. A different channel stops the upload.
+- Before any upload, the Apps Script publisher runs `testLosChaosChannel()` and verifies that the executing Google account controls LosChaos channel ID `UCTxrP7_dq1Rcx26SuGCgElA`. A different channel stops the upload.
 - Videos are scheduled privately into up to three daily slots (initially 10:00 AM, 2:00 PM and 6:00 PM Asia/Kolkata), with at least four hours between posts and a maximum of three per local calendar day. Slots are selected from Metricool YouTube best-time scores and refreshed daily by the LosChaos Growth Manager.
 - The state file tracks scheduled video IDs and reserved slots to prevent the worker from scheduling its own duplicate.
 - The daily Growth Manager copies upcoming YouTube posts from the Metricool calendar into `config/schedule_profiles.json` as blocked slots. The worker also reserves and counts its own scheduled uploads in Dropbox `/AutomationState/processed.json`. Direct YouTube Studio posts not visible in Metricool are not automatically detected.
