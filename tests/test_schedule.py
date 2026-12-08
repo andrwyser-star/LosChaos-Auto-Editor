@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from worker.processor import next_publish_slot
+from worker.processor import next_publish_slot, should_skip_existing_source
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -33,6 +33,40 @@ def state_with_slots(*slots):
             for i, slot in enumerate(slots)
         }
     }
+
+
+class ExistingOutputStateTests(unittest.TestCase):
+    def test_ready_record_skips_when_output_exists(self):
+        previous = {
+            "source_rev": "rev-1",
+            "status": "ready_for_publish",
+            "processed_path": "/Processed/clip.mp4",
+        }
+        self.assertTrue(should_skip_existing_source(previous, "rev-1", True))
+
+    def test_ready_record_reprocesses_when_output_is_missing(self):
+        previous = {
+            "source_rev": "rev-1",
+            "status": "ready_for_publish",
+            "processed_path": "/Processed/clip.mp4",
+        }
+        self.assertFalse(should_skip_existing_source(previous, "rev-1", False))
+
+    def test_ready_record_reprocesses_when_output_path_is_missing(self):
+        previous = {"source_rev": "rev-1", "status": "ready_for_publish"}
+        self.assertFalse(should_skip_existing_source(previous, "rev-1", False))
+
+    def test_changed_source_revision_is_not_skipped(self):
+        previous = {
+            "source_rev": "rev-old",
+            "status": "ready_for_publish",
+            "processed_path": "/Processed/clip.mp4",
+        }
+        self.assertFalse(should_skip_existing_source(previous, "rev-new", True))
+
+    def test_scheduled_source_is_not_reprocessed(self):
+        previous = {"source_rev": "rev-1", "status": "scheduled"}
+        self.assertTrue(should_skip_existing_source(previous, "rev-1", False))
 
 
 class ScheduleTests(unittest.TestCase):
