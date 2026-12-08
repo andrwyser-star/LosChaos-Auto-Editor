@@ -98,6 +98,23 @@ class Dropbox:
             raise WorkerError(f"Dropbox {endpoint} failed ({response.status_code}): {response.text[:500]}")
         return response.json() if response.content else {}
 
+    def file_exists(self, path):
+        """Return False only when Dropbox confirms the output path is missing."""
+        response = requests.post(
+            f"{DROPBOX_API}/files/get_metadata",
+            headers={**self.headers(), "Content-Type": "application/json"},
+            json={"path": path},
+            timeout=30,
+        )
+        if response.status_code == 409 and "not_found" in response.text.lower():
+            return False
+        if response.status_code >= 400:
+            raise WorkerError(
+                f"Dropbox metadata check failed for {path} "
+                f"({response.status_code}): {response.text[:400]}"
+            )
+        return True
+
     def ensure_folder(self, path):
         response = requests.post(
             f"{DROPBOX_API}/files/create_folder_v2",
@@ -456,6 +473,16 @@ def slugify(name):
     return (value[:60] or "gameplay_clip")
 
 
+def should_skip_existing_source(previous, source_rev, processed_output_exists=False):
+    """Skip only unchanged sources whose prior output is still present or is already scheduled."""
+    if previous.get("source_rev") != source_rev:
+        return False
+    status = previous.get("status")
+    if status == "ready_for_publish":
+        return bool(previous.get("processed_path")) and processed_output_exists
+    return status in {"scheduled", "failed"}
+
+
 def main():
     dbx = Dropbox()
     for folder in (PROCESSED_ROOT, FAILED_ROOT, STATE_ROOT):
@@ -485,9 +512,18 @@ def main():
             continue
         rev = item.get("rev", "")
         previous = state["files"].get(path, {})
-        if previous.get("source_rev") == rev and previous.get("status") in {
-            "ready_for_publish", "scheduled", "failed"
-        }:
+        processed_output_exists = False
+        if previous.get("source_rev") == rev and previous.get("status") == "ready_for_publish":
+            old_output = previous.get("processed_path")
+            if old_output:
+                processed_output_exists = dbx.file_exists(old_output)
+            if not processed_output_exists:
+                LOG.warning(
+                    "Stale processing state for %s: recorded output %s is missing; reprocessing source.",
+                    path,
+                    old_output or "(no output path)",
+                )
+        if should_skip_existing_source(previous, rev, processed_output_exists):
             continue
 
         attempted_count += 1
