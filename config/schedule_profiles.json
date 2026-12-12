@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "updated_at": "2026-12-11T09:40:33+05:30",
+  "updated_at": "2026-12-12T09:19:20+05:30",
   "timezone": "Asia/Calcutta",
-  "source": "Metricool YouTube best-time report for 2026-12-11 through 2026-12-17; complete hourly scores for all seven weekdays. Three slots per weekday selected by maximizing combined hourly score within 09:00-21:00 IST with at least four hours between slots. Metricool upcoming 14-day YouTube calendar checked 2026-12-11; confirmed empty; blocked_slots empty.",
+  "source": "Metricool YouTube best-time report for 2026-12-12 through 2026-12-18; complete hourly scores for all seven weekdays. Three slots per weekday selected by maximizing combined hourly score within 09:00-21:00 IST with at least four hours between slots. Metricool upcoming 14-day YouTube calendar checked 2026-12-12; six confirmed scheduled YouTube publications on 2026-12-12 and 2026-12-13 recorded in blocked_slots.",
   "max_shorts_per_day": 3,
   "min_gap_hours": 4,
   "min_lead_minutes": 30,
@@ -43,6 +43,13 @@
       "18:00"
     ]
   },
-  "blocked_slots": [],
-  "notes": "Three daily slots selected by maximizing total Metricool hour score with a minimum four-hour gap, within 09:00-21:00 IST. blocked_slots is refreshed from Metricool's upcoming scheduled YouTube calendar by the daily Growth Manager."
+  "blocked_slots": [
+    "2026-12-12T10:00:00+05:30",
+    "2026-12-12T14:00:00+05:30",
+    "2026-12-12T18:00:00+05:30",
+    "2026-12-13T10:00:00+05:30",
+    "2026-12-13T14:00:00+05:30",
+    "2026-12-13T18:00:00+05:30"
+  ],
+  "notes": "Three daily slots selected by maximizing total Metricool hour score with a minimum four-hour gap, within 09:00-21:00 IST. blocked_slots contains exact upcoming YouTube publication datetimes from Metricool's scheduled calendar."
 }
